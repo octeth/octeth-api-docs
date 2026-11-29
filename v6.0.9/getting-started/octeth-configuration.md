@@ -1900,7 +1900,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     - `enforce`: a request to a server whose certificate cannot be verified fails.
     - `off`: certificates are not verified, as before v6.0.8. Not recommended.
 
-    In every mode the host name is still checked when the issuer is not, as before: a certificate issued for another name fails. Requests to fixed public services (octeth.com, plugin vendor APIs) are always verified, and requests to the install's own `APP_URL` never are, whatever this is set to. Any other value acts as `warn`. A later release changes the default to `enforce`.
+    In every mode the host name is still checked when the issuer is not, as before: a certificate issued for another name fails. Requests to fixed public services (octeth.com, plugin vendor APIs) are always verified, whatever this is set to. Octeth's calls to its own API (journey Send Email actions, subscribe and unsubscribe requests by email, `maintenance_recover.php` replays) do not go through `APP_URL`: they reach the app container over the internal Docker network as plain HTTP, so no certificate is involved and this setting does not apply to them. Before v6.0.9 they went to `APP_URL` without certificate verification (issue #4229). Any other value acts as `warn`. A later release changes the default to `enforce`.
 
     Introduced in v6.0.8 (issue #4033).
 
