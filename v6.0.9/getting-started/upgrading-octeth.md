@@ -33,6 +33,18 @@ scp oempro-rel-v6.0.9.zip root@your-server:/opt/
 
 You can download every release published before your license's **Updates and support** date, shown on the license page in the client area. If that date has passed, renew the license to download newer releases. A Community license gets no updates: it includes only the Community build that was available when it was issued.
 
+### Verify the Download
+
+Release packages are signed from v6.0.9 on. The signature is inside the zip, so there is nothing extra to download, and the upgrade command checks it before it uses anything from the file (see [Package signature](#package-signature)).
+
+If your installation runs a version older than v6.0.9, it cannot check the signature, so compare the checksum by hand before upgrading. Run this on the server and compare the result with the line `SHA-256 of oempro-rel-v6.0.9.zip` in the release's Upgrade Notes in the [changelog](/changelog):
+
+```bash
+sha256sum /opt/oempro-rel-v6.0.9.zip
+```
+
+If the two differ, do not use the file: download it again.
+
 ### Check Your Current Version
 
 Verify what version you're currently running:
@@ -193,6 +205,14 @@ By default, the command prevents downgrading or reinstalling the same version. U
 Downgrading is not recommended and may cause database incompatibilities. Only use `--force` for downgrades if instructed by Octeth support.
 :::
 
+### Allow an Unsigned Package
+
+```bash
+/opt/octeth/cli/octeth.sh upgrade /opt/oempro-rel-v6.0.9.zip --allow-unsigned
+```
+
+Continue with a package whose signature is missing or does not verify. Use it only for a package Octeth support gave you directly, after comparing its SHA-256 with the one support sent.
+
 ### Set the License Key
 
 Pass the license key from my.octeth.com to write it to `LICENSE_KEY` in `.oempro_env` as part of the upgrade:
@@ -228,7 +248,7 @@ Scripts and automation can rely on these exit codes:
 | Code | Meaning |
 |---|---|
 | `0` | The upgrade finished, the dry run finished, or the upgrade was cancelled by answering `n` at a prompt |
-| `1` | The upgrade failed (validation, pre-flight checks or a later step) |
+| `1` | The upgrade failed (validation, pre-flight checks including the package signature, or a later step) |
 | `3` | The upgrade stopped before Phase 2 because it ran without `--yes` and could not ask for confirmation: input ended at a prompt, or it would add settings that change how the installation behaves while input is not a terminal. No service was stopped and no application or env file was written, though the upgrade runner in `cli/` may already have been refreshed (backup in `data/backups/cli.bak.*`). Re-run with `--yes`, or add the listed settings to your env file first. See [The upgrade asks before turning on new settings](#the-upgrade-asks-before-turning-on-new-settings) |
 | `130` | The upgrade was interrupted (Ctrl+C), or the confirmation for new settings (asked later, at a terminal) got no answer, and it rolled back |
 
@@ -241,8 +261,15 @@ Before starting the upgrade, the command automatically verifies:
 - **Essential containers** are up (`oempro_app`, `oempro_mysql`, `oempro_supervisor`, `oempro_system`)
 - **Version compatibility** — confirms the target version is newer than the current version
 - **Disk space** — ensures there is enough free space for extraction and backup (roughly 3x the zip file size)
+- **Package signature**: the installed release checks the zip's signature before anything else reads the zip (see [Package signature](#package-signature))
 
 If any check fails, the command stops and tells you what to fix before retrying.
+
+### Package signature
+
+The upgrade command checks the release zip's signature with the version already installed, before it stops anything or reads anything else from the zip. A zip that was changed after it was built, or signed with a key your installation does not trust, stops the upgrade with the reason and changes nothing. Download the release again from the client area.
+
+On v6.0.9, a zip with no signature only prints a warning. From the next release on, it stops the upgrade unless you pass `--allow-unsigned`.
 
 ### Journey and Email Gateway tracking hosts
 
@@ -271,6 +298,10 @@ The backup directory location is displayed in the rollback output. Your database
 :::
 
 ## Notes for This Release
+
+### Release packages are signed
+
+Every release zip, starting with v6.0.9, carries a signature, and upgrades from v6.0.9 to later versions check it before they use the package. The upgrade to v6.0.9 itself runs on your current version, which cannot check signatures yet, so compare the zip's SHA-256 with the changelog first (see [Verify the Download](#verify-the-download)).
 
 ### Outbound HTTPS requests fail on an untrusted certificate
 
