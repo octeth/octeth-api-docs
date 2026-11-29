@@ -272,6 +272,16 @@ The backup directory location is displayed in the rollback output. Your database
 
 ## Notes for This Release
 
+### Outbound HTTPS requests fail on an untrusted certificate
+
+v6.0.9 makes `OUTBOUND_TLS_VERIFY=enforce` the default: a webhook, integration or remote fetch to a server whose certificate cannot be verified fails instead of being sent again without verification. Before upgrading, check how many certificate failures your installation logged under `warn` since v6.0.8: the `oempro_outbound_tls_failures_total` metric on `/metrics` and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`. Fix or replace the endpoints they name.
+
+- No failures: the upgrade changes `OUTBOUND_TLS_VERIFY` from `warn` to `enforce` and lists it with the settings that change how the installation behaves. Without `--yes` it asks you to confirm.
+- Any failure, or a record it cannot read: the installation stays on `warn`, and the upgrade prints the count and where to find the hosts. Set `enforce` yourself once the endpoints are fixed.
+- Upgrading from v6.0.7 or earlier: the installation goes straight to `enforce`, with no `warn` period. Set `OUTBOUND_TLS_VERIFY=warn` before upgrading if you want one.
+
+Upgrading from v6.0.8, `--dry-run` cannot show which applies, because the v6.0.8 upgrade command predates this rule: read the metric and the log as above. See [Outbound TLS Certificate Verification](./octeth-configuration.md#outbound-tls-certificate-verification).
+
 ### Signed license keys
 
 Octeth now reads the signed license key from my.octeth.com and takes its edition, user account limit and subscriber limit from it. The key replaces the short `OCT-...` key in `LICENSE_KEY`, and the short key alone is no longer a license. Every upgrade prints the license state before it starts: valid with its limits, no valid key with the reason and the grace days left, or that the Community limits apply. **Set the license key within 30 days of upgrading to keep your plan's limits.** After 30 days without a valid key, the installation runs with the Community limits (one user account and 10,000 subscribers). Sending never stops, but new users and subscribers above those limits are refused. Copy the key for your domain from my.octeth.com and paste it when the upgrade asks, pass it with `--license-key-file` (see [Set the License Key](#set-the-license-key)), or paste it on the administrator area's Settings > License page. Email gateway webhook signatures do not change. See [Octeth Configuration](./octeth-configuration.md) for the details.

@@ -16,7 +16,13 @@ If this notice is still here when the release ships, there were no observable AP
 
 ## Tier 1: changes that can break an integration
 
-None recorded yet.
+### Outbound HTTPS
+
+#### Webhooks and integrations fail on an untrusted certificate
+
+`OUTBOUND_TLS_VERIFY` defaults to `enforce` (octeth/oempro#4230). An outbound HTTPS request to a server whose certificate cannot be verified (self-signed, expired, an unknown issuer, a missing intermediate) now fails instead of being retried without verification. This covers tenant webhooks, email gateway event webhooks, list web service integrations, import from URL, remote content, operator alerts, the user limit webhook and plugin APIs.
+
+An installation that ran v6.0.8 keeps `warn` when it logged any certificate failure under `warn`, and the upgrade names the failing features and hosts. One that logged none switches to `enforce`. See [Outbound TLS Certificate Verification](/v6.0.9/getting-started/octeth-configuration#outbound-tls-certificate-verification).
 
 ## Tier 2: shape and value changes
 
@@ -24,7 +30,7 @@ None recorded yet.
 
 ## Upgrade checklist
 
-Nothing to check yet.
+- Before upgrading, check the certificate failures your installation logged under `warn`: the `oempro_outbound_tls_failures_total` metric on `/metrics` (label `mode="warn"`) and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`, which name the host, port and user account. Fix or replace each endpoint they name. With no failures the upgrade switches to `enforce`, and with any it keeps `warn` until you set `enforce` yourself.
 
 ---
 

@@ -1891,18 +1891,26 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 61. **Outbound TLS Certificate Verification**
 
     ```bash
-    OUTBOUND_TLS_VERIFY=warn        # warn, enforce or off (default: warn)
+    OUTBOUND_TLS_VERIFY=enforce     # enforce, warn or off (default: enforce)
     ```
 
     Controls whether Octeth checks the server certificate on outbound HTTPS requests: tenant webhooks, list web service integrations, import from URL, remote content, operator alerts, the user limit webhook and plugin APIs.
 
-    - `warn` (default): the certificate is verified. When verification fails, Octeth logs an ERROR ("TLS certificate verification failed") with the calling feature, host and account, once per feature and host per process, counts it in the `oempro_outbound_tls_failures_total` metric, and sends the request again without verifying the issuer, so it still goes through. A POST that failed on a redirect target is not sent again, because the first host already received it.
-    - `enforce`: a request to a server whose certificate cannot be verified fails.
+    - `enforce` (default since v6.0.9): a request to a server whose certificate cannot be verified fails. The failure is logged as an ERROR ("TLS certificate verification failed") and counted in the `oempro_outbound_tls_failures_total` metric, as under `warn`.
+    - `warn`: the certificate is verified. When verification fails, Octeth logs an ERROR ("TLS certificate verification failed") with the calling feature, host and account, once per feature and host per process, counts it in the `oempro_outbound_tls_failures_total` metric, and sends the request again without verifying the issuer, so it still goes through. A POST that failed on a redirect target is not sent again, because the first host already received it. This was the default in v6.0.8.
     - `off`: certificates are not verified, as before v6.0.8. Not recommended.
 
-    In every mode the host name is still checked when the issuer is not, as before: a certificate issued for another name fails. Requests to fixed public services (octeth.com, plugin vendor APIs) are always verified, whatever this is set to. Octeth's calls to its own API (journey Send Email actions, subscribe and unsubscribe requests by email, `maintenance_recover.php` replays) do not go through `APP_URL`: they reach the app container over the internal Docker network as plain HTTP, so no certificate is involved and this setting does not apply to them. Before v6.0.9 they went to `APP_URL` without certificate verification (issue #4229). Any other value acts as `warn`. A later release changes the default to `enforce`.
+    In every mode the host name is still checked when the issuer is not, as before: a certificate issued for another name fails. Requests to fixed public services (octeth.com, plugin vendor APIs) are always verified, whatever this is set to. Octeth's calls to its own API (journey Send Email actions, subscribe and unsubscribe requests by email, `maintenance_recover.php` replays) do not go through `APP_URL`: they reach the app container over the internal Docker network as plain HTTP, so no certificate is involved and this setting does not apply to them. Before v6.0.9 they went to `APP_URL` without certificate verification (issue #4229). Any other value acts as `warn`, so a typo never turns verification off and never fails a request.
 
-    Introduced in v6.0.8 (issue #4033).
+    The upgrade to v6.0.9 decides the value for an installation that has `OUTBOUND_TLS_VERIFY=warn`, the value the v6.0.8 upgrade added. It reads two records of certificate failures under `warn`: the `oempro_outbound_tls_failures_total` counter in Redis and the "TLS certificate verification failed" entries with `"Mode":"warn"` in `data/logs/errors-*.log` (the last 14 days).
+
+    - Both show no failure: the upgrade changes the value to `enforce` and names it in the list of settings that change how the installation behaves. Without `--yes` it asks you to confirm.
+    - Either shows a failure: the value stays `warn`, and the upgrade prints the count, the features and the hosts. Fix or replace those endpoints, then set `OUTBOUND_TLS_VERIFY=enforce` and run `./cli/octeth.sh docker:up`. The counter never goes down, so failures you have already fixed keep the upgrade from switching: set `enforce` yourself.
+    - The counter cannot be read (Redis unreachable or password-protected) or a log file cannot be read: the value stays `warn`, and the upgrade says why.
+
+    `enforce` and `off` are never changed. An installation that upgrades from v6.0.7 or earlier, without the v6.0.8 `warn` period, gets `enforce` added and named in the same list, unless `OUTBOUND_TLS_VERIFY` is already in its `.oempro_env`: a value set before such an upgrade is kept, `warn` included. `--dry-run` shows which of these applies before anything is written when the installed upgrade command is v6.0.9 or later. Upgrading from v6.0.8, the real run decides after it refreshes its own upgrade command, prints the outcome, and asks before it changes the value unless `--yes` is given. A run without `--yes` and without a terminal stops before any service is stopped (exit code 3).
+
+    Introduced in v6.0.8 (issue #4033). The default is `enforce` from v6.0.9 (issue #4230).
 
 
 ::: warning Important
