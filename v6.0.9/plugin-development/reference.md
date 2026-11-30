@@ -247,6 +247,21 @@ plugins/
     README.md             # Plugin documentation
 ```
 
+## Admin Screens and the CSRF Token
+
+Since v6.0.9, every POST (and any other method except GET, HEAD and OPTIONS) to a screen protected by `AdminAuth::IsLoggedIn(false, InterfaceAppURL(true) . '/admin/')` must carry the administrator's CSRF token. A request without it gets a 403 and nothing runs.
+
+A plugin admin screen that renders the standard admin layout (`desktop/layouts/admin_header.php`) needs no change. The layout loads a script that adds the token to every same-origin POST form and to every same-origin AJAX call, whether it uses jQuery or `fetch()`.
+
+A screen that prints its own HTML instead of the admin layout must send the token itself, either as a hidden form field or as a request header:
+
+```php
+<?php Core::LoadObject('admin_csrf'); ?>
+<input type="hidden" name="AdminCSRFToken" value="<?php print(htmlspecialchars(AdminCSRF::Token(), ENT_QUOTES, 'UTF-8')); ?>" />
+```
+
+For AJAX calls, send the same value in the `X-Octeth-CSRF-Token` header. The field is removed from `$_POST` once it is checked, so a settings screen that saves every posted key does not store it.
+
 ## Hook Naming Conventions
 
 Octeth hooks follow consistent naming patterns for easy discovery and understanding:
