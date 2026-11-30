@@ -311,6 +311,22 @@ The manual Artisan command `php artisan oempro:docker-stats` is removed. Run `do
 
 If you added your own tooling that talks to Docker from inside an Octeth container, or added the socket to a service in `docker-compose.override.yml`, move that tooling to the host. Do not add the mount back: code execution in a container that holds the socket gives control of the whole server.
 
+### Only oempro_system can write to the system directory
+
+Every container except `oempro_system` now mounts `system/` read-only. The legacy application, workers, cron, send engine, new interface and HAProxy can read it but not change it, so code running in one of them cannot plant a file that the Laravel backend includes or unserializes. The upgrade adds the read-only mounts, and the `oempro_system_secrets` volume described below, to your `docker-compose.yml`. If it cannot edit the file safely, it restores the original and prints the lines to add by hand.
+
+- `./cli/octeth.sh permissions:fix` now needs both `oempro_app` and `oempro_system` running. It changes `system/storage`, `system/bootstrap/cache` and `system/.env` inside `oempro_system`.
+- Emptying a System log from the administrator area's Logs screen is now done by `oempro_system`. If that container is down, the call fails with error code 3, as any failed truncate did before.
+- Custom scripts that write into `system/` from `oempro_app` or another container must run in `oempro_system` or on the host.
+
+### Laravel queue jobs are signed
+
+The Laravel backend now signs every job it queues, and its queue workers refuse any job without a valid signature. The key is created on the first start of `oempro_system` in the new `oempro_system_secrets` Docker volume, which no other container mounts.
+
+Jobs queued before the upgrade carry no signature. They are refused, moved to the failed jobs table and logged once each at WARNING ("Refused a queue job without a valid signature"), and `php artisan queue:retry` refuses them too. These are bounce-processing and incoming-webhook jobs, and the backlog is normally empty when the upgrade stops the workers. To be sure nothing is lost, check that the `oempro_system_jobs` table is empty before upgrading.
+
+If the `oempro_system_secrets` volume is deleted (for example with `docker compose down -v`), a new key is created on the next start and any job still queued under the old key is refused the same way. No configuration change is needed. `QUEUE_SIGNING_KEY_PATH` in `system/.env` overrides the key location (default `/var/lib/octeth-system/queue-signing.key`).
+
 ### Outbound HTTPS requests fail on an untrusted certificate
 
 v6.0.9 makes `OUTBOUND_TLS_VERIFY=enforce` the default: a webhook, integration or remote fetch to a server whose certificate cannot be verified fails instead of being sent again without verification. Before upgrading, check how many certificate failures your installation logged under `warn` since v6.0.8: the `oempro_outbound_tls_failures_total` metric on `/metrics` and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`. Fix or replace the endpoints they name.
