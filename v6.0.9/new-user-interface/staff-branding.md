@@ -79,7 +79,6 @@ The **Subscriber pages** section holds the settings of the pages your subscriber
 - **Product name**: the name the classic pages and Octeth's own emails use, for example in the page titles of the subscriber area when the user group's theme sets none. Required. It is separate from the **Name** under **Identity**, which names the new interface.
 - **Forward to a friend: header URL** and **footer URL**: the addresses of HTML snippets shown above and below the forward to a friend page.
 - **Report abuse: header URL** and **footer URL**: the same for the report abuse page.
-- **Sign-up page: header URL** and **footer URL**: the same for the classic sign-up page (`signup.php`).
 - **Subscriber area: logout URL**: where the subscriber area sends a subscriber who logs out or opens it without a valid link, for example your website.
 
 Each header and footer address must start with `https://` or `http://`, and Octeth fetches the snippet from it when the page is shown. Leave a field empty to use the built-in header or footer. A snippet holds only the HTML of that part of the page, not a whole document with `<html>` and `<body>` tags. A value saved before this screen existed that is not such an address is kept as it is until you change that field.

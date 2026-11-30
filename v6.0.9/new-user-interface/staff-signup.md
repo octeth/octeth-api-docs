@@ -10,7 +10,7 @@ Open it from the staff sidebar: click **Settings**, then **Sign-up**. The classi
 
 ## Self-signup
 
-Turn on **Let visitors create an account** to show the sign-up link on the sign-in page and open the sign-up page. Turned off, only an administrator can create accounts. The new sign-up page and the classic `signup.php` page both follow this switch. A change takes effect on the sign-up page within a minute.
+Turn on **Let visitors create an account** to show the sign-up link on the sign-in page and open the sign-up page. Turned off, only an administrator can create accounts. The classic `signup.php` page no longer creates accounts: it sends every visitor to the new sign-up page, so the sign-up protection settings apply to every self-signup. A change takes effect on the sign-up page within a minute.
 
 **New account reputation** sets the reputation every new account starts with:
 

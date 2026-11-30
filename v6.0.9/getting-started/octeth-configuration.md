@@ -4722,19 +4722,7 @@ Even if you customize the Report Abuse page branding, ensure you monitor and res
 
 ### User Sign Up Page
 
-When new users register for accounts on your Octeth installation, they see a sign-up page. You can add custom header and footer sections to this page to match your company branding and provide additional information.
-
-**Sign-up page: header URL**
-URL to an HTML file or web page displayed at the top of the user registration page.
-
-**Sign-up page: footer URL**
-URL to an HTML file or web page displayed at the bottom of the user registration page.
-
-Both URLs must be complete web addresses starting with `http://` or `https://`.
-
-::: tip Registration Page Branding
-Use the sign-up page header to welcome new users, explain your service benefits, or display trust badges. The footer can include links to your terms of service, privacy policy, and support resources.
-:::
+The classic sign-up page (`signup.php`) is retired in v6.0.9 and redirects to the new interface's sign-up page, `/user/register`. Its header and footer URL settings are no longer used or shown, and their stored values are kept. Use the new interface's branding settings to style the sign-up page.
 
 ### Subscriber Area
 
