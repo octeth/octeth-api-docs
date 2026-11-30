@@ -910,7 +910,13 @@ curl -X POST https://example.com/api.php \
 | RulesOperator | String | Yes   | Rules operator: and, or               |
 | ExportFormat | String | Yes   | Export format: csv, json              |
 | FieldsToExport | Array | Yes  | Array of field names to export        |
-| Target    | String | No       | Target segment: Active, Suppressed, Unsubscribed, Soft bounced, Hard bounced, or segment ID |
+| Target    | String | No       | What to export: Active, Suppressed, Unsubscribed, Soft bounced, Hard bounced, a segment ID, or empty. See "Choosing what to export" below |
+
+**Choosing what to export:**
+
+- **A status** (`Active`, `Suppressed`, `Unsubscribed`, `Soft bounced`, `Hard bounced`): exports every contact of the list with that status. `RulesJSON` and `RulesOperator` are ignored.
+- **A segment ID**: exports the contacts that match `RulesJSON`. The segment must belong to the list.
+- **Omitted or empty**: exports the contacts of the list that match `RulesJSON`, combined with `RulesOperator`. An empty `RulesJSON` (`[]`) exports **every contact of the list**, including unsubscribed and bounced contacts. If `RulesJSON` is not empty but holds no rule that can be applied, the export job ends as `Failed` instead of exporting the whole list.
 
 ::: code-group
 
