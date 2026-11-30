@@ -314,7 +314,7 @@ Omitted parameters are now left unchanged. In earlier versions, a partial `setti
 | Stripo_APIKey | String | No | Stripo per-account API key list as a JSON-encoded STRING (a nested object is refused, because request keys are lowercased). Must be valid JSON and must fit the storage column (issue #1311). Empty clears. |
 | Unlayer_ProjectId | String | No | Unlayer project id |
 | Unlayer_APIKey | String | No | Unlayer API key |
-| S3_ENDPOINT | String | No | Host address of an S3-compatible service for the media library, for example `https://s3.example.com`, without a path. Empty for Amazon S3 (v6.0.8, #4112) |
+| S3_ENDPOINT | String | No | Host address of an S3-compatible service for the media library, for example `https://s3.example.com`, without a path. Empty for Amazon S3 (v6.0.8, #4112). Refused with error code 23 when it is, or resolves to, a private address, unless `MEDIA_STORAGE_ALLOW_PRIVATE_ENDPOINT=true` (v6.0.9, #4293) |
 | S3_REGION | String | No | Region of the media library bucket, for example `us-east-1` or `auto`. Empty looks up the region of an Amazon S3 bucket (v6.0.8, #4112) |
 | S3_PATH_STYLE | Boolean | No | `true` puts the bucket in the path instead of the host name (v6.0.8, #4112) |
 
@@ -408,15 +408,19 @@ Test the S3-compatible connection media library files are stored with: a probe o
 | Command   | String | Yes      | API command: `settings.mediastorage.test` |
 | SessionID | String | No       | Session ID obtained from login        |
 | APIKey    | String | No       | Admin API key for authentication      |
-| S3_ENDPOINT | String | No     | Host address of the service. Empty for Amazon S3 |
+| S3_ENDPOINT | String | No     | Host address of the service. Empty for Amazon S3. Must resolve to public addresses unless `MEDIA_STORAGE_ALLOW_PRIVATE_ENDPOINT` is on |
 | S3_REGION | String | No       | Region of the bucket                  |
 | S3_PATH_STYLE | Boolean | No  | Put the bucket in the path            |
 | S3_BUCKET | String | No       | Bucket name                           |
 | S3_MEDIALIBRARY_PATH | String | No | Path in the bucket               |
 | S3_ACCESS_ID | String | No    | Access key ID                         |
-| S3_SECRET_KEY | String | No   | Secret key. Empty uses the stored key |
+| S3_SECRET_KEY | String | No   | Secret key. Empty uses the stored key, for the saved endpoint only |
 
 A refused connection is a successful call with `Connected` `false`. `Step` is the part that failed (`settings`, `write`, `read` or `delete`) and `Message` the provider's own error.
+
+::: warning Behavior change (v6.0.9): private endpoints and the stored secret key
+An endpoint that is, or resolves to, a loopback, private, carrier-grade NAT or unique-local address is refused with `Step` `settings` unless `MEDIA_STORAGE_ALLOW_PRIVATE_ENDPOINT=true`, and the test connects only to the addresses it checked. A test of an endpoint other than the saved one (another scheme, host or port) must carry `S3_SECRET_KEY`: the stored key signs requests to the saved endpoint only. See [Behavior changes in v6.0.9](/v6.0.9/api-reference/behavior-changes).
+:::
 
 ::: code-group
 
