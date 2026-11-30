@@ -329,7 +329,7 @@ Recreate the containers after changing it, `./cli/octeth.sh docker:up`, because 
 
 ### Signing keys
 
-The connector signs its access tokens with a key pair stored at `ui/storage/oauth-private.key` and `ui/storage/oauth-public.key` in the Octeth directory. The interface container creates them the first time it starts and never replaces them while both files exist. Upgrades leave `ui/storage/` alone, so the keys survive an upgrade.
+The connector signs its access tokens with a key pair stored at `ui/storage/oauth-private.key` and `ui/storage/oauth-public.key` in the Octeth directory. The interface container creates them the first time it starts and never replaces them while both files exist. Upgrades leave `ui/storage/` alone, so the keys survive an upgrade, with one exception: the upgrade to v6.0.9 replaces them once, because earlier versions could expose the private key over the web. After that upgrade every connected assistant has to connect again. If you supply the keys through `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` in `ui/.env` instead, replace that pair yourself.
 
 Include both files in your backups and keep them when you move Octeth to another server. If either file is missing, the container creates a new pair, every connected assistant stops working, and each customer has to connect their assistants again.
 
