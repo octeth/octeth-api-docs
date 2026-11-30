@@ -317,6 +317,17 @@ Upgrading from v6.0.8, `--dry-run` cannot show which applies, because the v6.0.8
 
 Octeth now reads the signed license key from my.octeth.com and takes its edition, user account limit and subscriber limit from it. The key replaces the short `OCT-...` key in `LICENSE_KEY`, and the short key alone is no longer a license. Every upgrade prints the license state before it starts: valid with its limits, no valid key with the reason and the grace days left, or that the Community limits apply. **Set the license key within 30 days of upgrading to keep your plan's limits.** After 30 days without a valid key, the installation runs with the Community limits (one user account and 10,000 subscribers). Sending never stops, but new users and subscribers above those limits are refused. Copy the key for your domain from my.octeth.com and paste it when the upgrade asks, pass it with `--license-key-file` (see [Set the License Key](#set-the-license-key)), or paste it on the administrator area's Settings > License page. Email gateway webhook signatures do not change. See [Octeth Configuration](./octeth-configuration.md) for the details.
 
+### Remove the files earlier releases retired
+
+An upgrade copies the new release over your installation but does not delete files that a release removed, and from v6.0.0 to v6.0.8 most removed files were not listed for `upgrade:remove-retired-files` either. v6.0.9 lists them, so an installation that was upgraded from an earlier version still carries them until you run the command. Several are still reachable: the old `uc.php` unsubscribe confirmation page, the Google Postmaster OAuth and admin controllers, and the legacy admin SMS settings and payment reports controllers. After the upgrade, preview the list and then remove the files:
+
+```bash
+./cli/octeth.sh upgrade:remove-retired-files            # preview, removes nothing
+./cli/octeth.sh upgrade:remove-retired-files --apply    # remove them
+```
+
+The command removes only the files on its list, never `data/`, `plugins/`, `templates/custom_*` or your configuration, and keeps a copy of every file it removes under `data/backups/`. If you edited a stock legacy template in place rather than copying it to a custom template, that edit is in the backup. A fresh installation has none of these files, so it has nothing to remove.
+
 ### The email gateway monitor now watches for missing MTA feedback
 
 The upgrade adds five settings to `.oempro_env`: `EG_QUEUE_FEEDBACK_MONITOR_ENABLED=true`, `EG_QUEUE_FEEDBACK_WINDOW_MINUTES=60`, `EG_QUEUE_FEEDBACK_MIN_SENDS=500`, `EG_QUEUE_FEEDBACK_MIN_DELIVERED_RATIO=0.10` and `EG_QUEUE_FEEDBACK_BOUNCE_SILENCE_HOURS=6`. The values match the built-in defaults, so the upgrade does not ask about them.
