@@ -303,6 +303,14 @@ The backup directory location is displayed in the rollback output. Your database
 
 Every release zip, starting with v6.0.9, carries a signature, and upgrades from v6.0.9 to later versions check it before they use the package. The upgrade to v6.0.9 itself runs on your current version, which cannot check signatures yet, so compare the zip's SHA-256 with the changelog first (see [Verify the Download](#verify-the-download)).
 
+### The Docker socket is no longer mounted into oempro_system
+
+The `oempro_system` container no longer mounts the host's `/var/run/docker.sock`. Access to that socket is equivalent to root on the server, and nothing Octeth runs needs it. The upgrade removes the mount from the `oempro_system` service in your `docker-compose.yml` and recreates the container without it. It never edits `docker-compose.override.yml`, and it warns when that file, or another service, still mounts the socket.
+
+The manual Artisan command `php artisan oempro:docker-stats` is removed. Run `docker ps` and `docker stats oempro_app` on the host instead. `oempro_system` now sets `CONTAINER_NAME=oempro_system`, so its entries in the process and worker lists keep the same label.
+
+If you added your own tooling that talks to Docker from inside an Octeth container, or added the socket to a service in `docker-compose.override.yml`, move that tooling to the host. Do not add the mount back: code execution in a container that holds the socket gives control of the whole server.
+
 ### Outbound HTTPS requests fail on an untrusted certificate
 
 v6.0.9 makes `OUTBOUND_TLS_VERIFY=enforce` the default: a webhook, integration or remote fetch to a server whose certificate cannot be verified fails instead of being sent again without verification. Before upgrading, check how many certificate failures your installation logged under `warn` since v6.0.8: the `oempro_outbound_tls_failures_total` metric on `/metrics` and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`. Fix or replace the endpoints they name.
