@@ -377,6 +377,13 @@ Staff can connect an assistant to the admin side of Octeth too. An operator conn
 
 Staff sign in on the same page customers use, with their admin username and password. If two-factor authentication is on for the staff account, the next page asks for the 6-digit code from the authenticator app. Recovery keys are not entered there. If you lost your authenticator, follow the **Lost your authenticator?** link on the code page. It opens the admin area's reset page, where your recovery key turns two-factor authentication off. Then sign in again.
 
+Operator connections are off until the server operator turns them on, and they work only with assistants the operator lists (since v6.0.9, octeth/oempro#4294). Any website can register itself as an assistant, so a link to the connection screen is not proof that a trusted assistant sent it:
+
+- `MCP_OPERATOR_CONNECTIONS` decides whether staff may connect an assistant at all. The default, `auto`, allows it only on an installation that already has an operator connection. Set it to `true` to turn the feature on, or `false` to turn it off together with every operator connection made before.
+- `MCP_OPERATOR_REDIRECT_DOMAINS` lists the websites an operator connection may return to, for example `claude.ai`. Empty allows only assistants that run on your own computer (such as Claude Code, which returns to `http://localhost`).
+
+The consent screen tells staff that the assistant registered itself and names the website it returns to. Before the connection is made, it asks for your staff password again, and for the code from your authenticator app when two-factor authentication is on. See [Octeth configuration](/v6.0.9/getting-started/octeth-configuration) for both settings.
+
 Every action shows a preview and waits for your yes. Passwords are write-only: the assistant can set one, but never sees it again. Secrets and webhook URLs in the settings it reads come back redacted.
 
 Some changes stay with you in the admin area, whatever you approve in the chat:
@@ -404,6 +411,18 @@ Check that the URL opens in a browser outside your network and starts with `http
 ### "An AI assistant cannot be connected to a customer account by staff"
 
 You are a staff member impersonating a customer. A customer approves an assistant for their own account. To connect an assistant to the operator tools, stop impersonating and open the connector link again. To connect a customer account, sign out, sign in as that customer and start the connection again from the assistant.
+
+### "Operator assistants are off"
+
+You are signed in as staff and operator connections are turned off on this installation. If you did not start the connection yourself, close the page. To connect an assistant you trust, the server operator sets `MCP_OPERATOR_CONNECTIONS=true` and lists the assistant's website in `MCP_OPERATOR_REDIRECT_DOMAINS` in `.oempro_env`, then restarts the interface's container.
+
+### "The redirect host … is not allowed for operator assistants"
+
+The assistant returns to a website that is not listed in `MCP_OPERATOR_REDIRECT_DOMAINS`. Ask the server operator to add it if you trust the assistant.
+
+### "That password is not right"
+
+The consent screen for an operator connection asks for your staff password again. Enter the password you sign in with. When two-factor authentication is on, enter the current code from your authenticator app as well.
 
 ### "AI assistants are not available"
 

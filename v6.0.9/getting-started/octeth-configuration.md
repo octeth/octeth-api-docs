@@ -1042,6 +1042,8 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     UI_MYSQL_DATABASE=oempro_ui          # Its OWN database. MUST NOT equal MYSQL_DATABASE
     UI_DEBUG_CONSOLE_ENABLED=false       # Who may open the API debug console (default: false)
     MCP_REDIRECT_DOMAINS=                # Hosts a connected AI assistant may redirect to; empty = any https host
+    MCP_OPERATOR_REDIRECT_DOMAINS=       # Hosts a staff-approved operator assistant may redirect to; empty = loopback only
+    MCP_OPERATOR_CONNECTIONS=auto        # Whether staff may connect operator assistants: auto, true or false (default: auto)
     MCP_ENABLED=true                     # The AI assistant connector at /mcp, /oauth/ and /.well-known/oauth- (default: true)
     MCP_DISCOVERY_ENABLED=true           # Serve /llms.txt and /agents/openapi.json for AI agents (default: true)
     MCP_DISCOVERY_HELP_URL=              # Help page /llms.txt links to; empty = Octeth's documentation
@@ -1093,6 +1095,10 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     registered earlier. A refused assistant sees "This assistant cannot connect" with the reason,
     and nothing is sent to the refused host. Like the other keys here, a change takes effect when
     the interface's container next starts. Introduced in v6.0.2 (issue #3372).
+
+    `MCP_OPERATOR_REDIRECT_DOMAINS` lists the websites an operator assistant may send a staff member back to. An operator assistant is one a staff login approves on the **Connect an AI assistant** screen, with the operator tools (read, and act when ticked). The format is the same as `MCP_REDIRECT_DOMAINS`, and a host must pass that list as well. Empty, the default, allows only redirects to the staff member's own computer (`http://localhost`, `http://127.0.0.1` and `http://[::1]`, on any port), which Claude Code and other local agents use. Any website can register an assistant, so list only the hosts of assistants your staff use, for example `MCP_OPERATOR_REDIRECT_DOMAINS=claude.ai`. The list is checked when the consent screen opens and again on approval, so narrowing it also stops an approval already in progress. Introduced in v6.0.9 (issue #4294).
+
+    `MCP_OPERATOR_CONNECTIONS` decides whether staff may connect operator assistants. `true` (or `1`, `yes`, `on`) allows it, `false` (or `0`, `no`, `off`) refuses it on the consent screen and also refuses every operator assistant connected before on `/mcp`. Any other value, and the default `auto`, allows it only on an installation that already has an operator assistant connection (a disconnected one counts), so an installation that never used the feature does not offer it. Customer connections are not affected. Before an operator connection is made, the staff member re-enters their password, plus their authenticator code when two-factor authentication is on. The code default and the shipped example are both `auto`. Introduced in v6.0.9 (issue #4294).
 
     `MCP_ENABLED` turns the built-in AI assistant connector on or off: the MCP endpoint at `/mcp`
     and its sign-in and discovery paths under `/oauth/` and `/.well-known/oauth-`, at the root of

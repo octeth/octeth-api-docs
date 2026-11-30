@@ -34,6 +34,12 @@ The import type let any account point the server at a MySQL host of its choosing
 
 The bundled PHP configuration also turns off `LOAD DATA LOCAL INFILE` for every MySQL connection (`mysql.allow_local_infile` and `mysqli.allow_local_infile` are `Off`).
 
+### AI assistant connector
+
+#### Staff need an allow-listed host and their password to connect an operator assistant
+
+A staff login can no longer approve an operator assistant (the MCP operator tools) with one click (octeth/oempro#4294). The assistant's redirect host must be in the new `MCP_OPERATOR_REDIRECT_DOMAINS` (empty allows only `http://localhost`, `http://127.0.0.1` and `http://[::1]`), and the staff member re-enters their password, plus their authenticator code when two-factor authentication is on. Operator connections are also governed by the new `MCP_OPERATOR_CONNECTIONS`, whose default `auto` allows them only on an installation that already has one. An installation that never connected an operator assistant must set `MCP_OPERATOR_CONNECTIONS=true` before staff can. An installation that did keeps its connections, but a new approval to a hosted assistant such as `claude.ai` needs that host in `MCP_OPERATOR_REDIRECT_DOMAINS`. Customer connections are unchanged. See [Octeth configuration](/v6.0.9/getting-started/octeth-configuration).
+
 ## Tier 2: shape and value changes
 
 ### Opens
