@@ -335,7 +335,7 @@ v6.0.9 makes `OUTBOUND_TLS_VERIFY=enforce` the default: a webhook, integration o
 - Any failure, or a record it cannot read: the installation stays on `warn`, and the upgrade prints the count and where to find the hosts. Set `enforce` yourself once the endpoints are fixed.
 - Upgrading from v6.0.7 or earlier: the installation goes straight to `enforce`, with no `warn` period. Set `OUTBOUND_TLS_VERIFY=warn` before upgrading if you want one.
 
-Upgrading from v6.0.8, `--dry-run` cannot show which applies, because the v6.0.8 upgrade command predates this rule: read the metric and the log as above. See [Outbound TLS Certificate Verification](./octeth-configuration.md#outbound-tls-certificate-verification).
+Upgrading from v6.0.8, `--dry-run` cannot show which applies, because the v6.0.8 upgrade command predates this rule: read the metric and the log as above. See [Outbound TLS Certificate Verification](./octeth-configuration.md#main-configuration-file-oempro-env).
 
 ### Signed license keys
 

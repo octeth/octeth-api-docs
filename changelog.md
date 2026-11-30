@@ -12,31 +12,49 @@ This document tracks the complete release history of Octeth, including new featu
 
 ### Release Summary
 
-Release in progress. Changelog will be updated upon release.
+Octeth v6.0.9 signs release packages, verifies the certificates of outbound HTTPS requests by default, counts Gmail opens as human opens and keeps copied journeys and segments pointed at the right journey steps. It also contains security fixes, so upgrade as soon as possible. This release changes behavior on upgrade, so read the Upgrade Notes and the [API behavior changes in v6.0.9](/v6.0.9/api-reference/behavior-changes) before upgrading an installation that other systems call.
 
 ### New Features
 
-- (To be documented)
+- **Signed release packages** - Every release package now carries a signature, and the upgrade command checks it with the installed version before it uses anything from the package. Upgrades from v6.0.9 to later versions are the first to check it (#4034)
 
 ### Enhancements
 
-- (To be documented)
+- **Certificate checks on by default** - Webhooks, integrations and other outbound HTTPS requests fail when the server certificate cannot be verified, instead of being sent again without verification (#4230)
+- **Sender domain checks for every domain ending** - The lookalike and domain age checks for new accounts recognize the registered domain under every public domain ending, such as `com.es` or `co.at`, not only the common ones (#4220)
+- **Segments in journey delete warnings** - Deleting a journey Send email step now also lists the segments that check it, and `journey.references` returns those segments with the new `IncludeSegments` option (#4192)
 
 ### Bug Fixes
 
-- (To be documented)
+- **Gmail opens** - Opens through the Gmail image proxy count as human opens, so they appear in the Opened recipient list, A/B test opens and segment and journey rules that leave automated opens out. The upgrade reclassifies opens stored before it (#4246)
+- **Copied journeys** - Decisions in a cloned or copied journey now check the copy's own Send email steps instead of the source journey's (#4193)
+- **Segments on deleted journey steps** - The segment editor flags a rule that checks a journey Send email step that no longer exists, instead of matching no new contacts without a warning (#4192)
+- **Subscriber export without a target** - `subscribers.export.post` with no `Target` exports the list's contacts that match the rules instead of always failing (#4205)
+- **Stuck campaign alerts** - The stuck campaign detector no longer alerts on a campaign whose first batch has not been picked up yet, and it closes its records of campaigns that finished (#4262)
+- **Billing groups after a payment** - An account that pays again after a failed payment moves back from its plan's suspended group to the plan's default group (#4158)
 
 ### Security Patches
 
-- (To be documented)
+- **Security fixes** - This release fixes several security issues. Upgrade as soon as possible.
 
 ### Upgrade Notes
 
-- (To be documented)
+- **Verify the download** - An installation older than v6.0.9 cannot check the package signature, so compare the SHA-256 of the downloaded zip with the line at the end of these notes before upgrading, as described in [Verify the Download](/v6.0.9/getting-started/upgrading-octeth#verify-the-download). From v6.0.9 on, the upgrade checks the signature itself and stops on a package that does not verify. A package with no signature only prints a warning in this release and stops the upgrade from the next release on, unless you pass `--allow-unsigned` (#4034)
+- **Outbound certificate checks** - The default of `OUTBOUND_TLS_VERIFY` is now `enforce`, so a request to a server with a self-signed, expired or otherwise untrusted certificate fails. An installation that ran v6.0.8 and logged no certificate failure under `warn` is switched to `enforce` by the upgrade, which asks you to confirm without `--yes`. One that logged any failure, or whose failure records cannot be read, stays on `warn`, and the upgrade prints the count and the hosts. An installation upgrading from v6.0.7 or earlier goes straight to `enforce`. To keep the earlier behavior, set `OUTBOUND_TLS_VERIFY=warn` in `.oempro_env` after the upgrade, or before it when upgrading from v6.0.7 or earlier. See [Outbound HTTPS requests fail on an untrusted certificate](/v6.0.9/getting-started/upgrading-octeth#outbound-https-requests-fail-on-an-untrusted-certificate) (#4230)
+- **Operator AI assistant settings** - Two new settings govern the AI assistants that staff connect with the operator tools. `MCP_OPERATOR_CONNECTIONS` defaults to `auto`, which allows operator connections only on an installation that already has one, so an installation that never connected one must set `MCP_OPERATOR_CONNECTIONS=true` first. `MCP_OPERATOR_REDIRECT_DOMAINS` lists the hosts an operator assistant may return to, and empty allows only the staff member's own computer, so a hosted assistant such as `claude.ai` needs its host listed. Staff confirm each new operator connection with their password, plus their authenticator code when two-factor authentication is on. Customer connections are unchanged. See [The consent screen](/v6.0.9/new-user-interface/ai-assistants#the-consent-screen) (#4294)
+- **Connect AI assistants again** - After the upgrade, every connected AI assistant (Claude, ChatGPT, coding agents) has to be connected again from the assistant.
+- **HTTPS headers and cookies** - Responses served over HTTPS carry `Strict-Transport-Security` for `HSTS_MAX_AGE` seconds, which the upgrade adds with the default of one day, and `0` clears the policy. Sign-in cookies are Secure whenever `APP_URL` starts with `https://`, with no change to `SESSION_SECURE_COOKIE`, so an installation whose `APP_URL` says `https://` but that is reached over plain HTTP no longer keeps its users signed in. See `HSTS_MAX_AGE` and `SESSION_SECURE_COOKIE` in [Octeth Configuration](/v6.0.9/getting-started/octeth-configuration#main-configuration-file-oempro-env) (#4044)
+- **Custom plugin admin screens** - A plugin admin screen that renders the standard admin layout needs no change. A plugin admin screen that prints its own HTML page needs the change described in the [plugin development reference](/v6.0.9/plugin-development/reference), or its forms are refused after the upgrade.
+- **Classic sign-up page** - Links to the classic `signup.php` page now open the new interface's sign-up page, whose sign-up settings apply. The visitor plan picker, the extra sign-up fields and the sign-up header and footer of the classic page no longer apply, and the sign-up header and footer fields are removed from Staff Settings, Branding (#4292)
+- **Gmail opens are reclassified** - The upgrade marks the Gmail image-proxy opens stored before v6.0.9 as human opens, in batches, once per installation, which adds time to the upgrade on very large open tables. Opened recipient lists, A/B test opens and segments that leave automated opens out then include Gmail openers for past campaigns too (#4246)
+- **Journeys copied earlier** - Journeys cloned or copied before v6.0.9 keep Decisions that check the source journey's steps. Open those Decisions in the Journey Builder and pick the step again (#4193)
+- **Remove retired files** - The upgrade does not delete files that a release removed, and from v6.0.0 to v6.0.8 most removed files were not listed for removal. After the upgrade, run `./cli/octeth.sh upgrade:remove-retired-files` to preview the list and add `--apply` to remove them, see [Remove the files earlier releases retired](/v6.0.9/getting-started/upgrading-octeth#remove-the-files-earlier-releases-retired) (#4247)
+
+SHA-256 of oempro-rel-v6.0.9.zip: `bdf1d82962f7e419a479a52c55e2d0bddcd062f2ef7e031c3d467ffccd859540`
 
 ### Deprecations
 
-None
+- **Classic sign-up page** - `signup.php` no longer creates accounts and redirects to the new interface's sign-up page, `/user/register` (#4292)
 
 ## v6.0.8
 
