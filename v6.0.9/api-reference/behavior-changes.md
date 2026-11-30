@@ -41,8 +41,19 @@ An open fetched through the Gmail image proxy (user agent containing `GoogleImag
 
 The upgrade reclassifies the Gmail-proxy opens stored before v6.0.9, in batches, once per installation. If it reports a failure, run `php5.6 cli/gmail_proxy_opens_backfill.php` in the `oempro_app` container.
 
+### Journeys
+
+#### Cloned journeys' Decisions check the clone's own steps
+
+Before v6.0.9, `journey.clone`, `journeys.clone` and `journey.copytouser` copied each Decision's conditions unchanged. A condition on the source journey ("opened the email sent in step X", "in journey") kept checking the source journey in the copy, so it was false for every contact who only went through the copy (octeth/oempro#4193). Those conditions now point at the copy and its own steps. A condition on another journey is copied unchanged, except on `journey.copytouser` to a different user: there it is reset to journey `0`, and the response's `ResourcesReset` list can carry the new value `DecisionJourneyRule`.
+
+A segment or Decision rule on journey activity that names journey `0`, or no journey at all, now matches nobody. Before v6.0.9 an email-activity rule on journey `0` matched transactional email sent outside any journey, because those sends are stored with journey `0`. Only `-1` (any journey) or a real journey id builds a condition.
+
+Journeys cloned before v6.0.9 keep the old references. Open their Decisions in the Journey Builder and pick the step again.
+
 ## Upgrade checklist
 
+- If an integration reads `ResourcesReset` from `journey.copytouser` and rejects values it does not know, add `DecisionJourneyRule`.
 - If an integration reads `campaign.recipients.activity.get` with `Activity=open`, A/B variation opens, or a segment with `excludeAutomated`, expect more recipients after the upgrade: Gmail openers are now included, for past campaigns too.
 - Before upgrading, check the certificate failures your installation logged under `warn`: the `oempro_outbound_tls_failures_total` metric on `/metrics` (label `mode="warn"`) and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`, which name the host, port and user account. Fix or replace each endpoint they name. With no failures the upgrade switches to `enforce`, and with any it keeps `warn` until you set `enforce` yourself.
 

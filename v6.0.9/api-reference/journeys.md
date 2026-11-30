@@ -246,6 +246,8 @@ curl -X POST https://example.com/api/v1/journey.clone \
 
 **Action order and branches (changed in v6.0.1):** the clone's actions are renumbered in one depth-first sequence (see [Update Journey Actions](#update-journey-actions)), and each branch action points at the clone's own Decision. Before v6.0.1, cloned branch actions kept pointing at the source journey's Decision, so they never ran in the clone. Actions that cannot be reached from a root action (a missing parent or a parent cycle) are not copied, and a warning is logged. `journeys.clone` and `journey.copytouser` number their copies the same way.
 
+**Decision conditions (changed in v6.0.9):** a Decision condition that checks the journey itself ("opened the email sent in step X", "in journey", "completed journey", "not in journey") now points at the clone and the clone's own Send email step. Before v6.0.9 it kept pointing at the source journey, so in the clone it was false for every contact who only went through the clone. A condition that checks another journey is copied unchanged. `journeys.clone` copies the same way. Journeys cloned before v6.0.9 keep the old references: open their Decisions in the Journey Builder and pick the step again.
+
 ## Copy Journey to Another User
 
 <Badge type="info" text="POST" /> `/api/v1/journey.copytouser`
@@ -261,6 +263,7 @@ curl -X POST https://example.com/api/v1/journey.clone \
 When copying a journey to another user:
 - **Email templates** referenced in `SendEmail` actions are automatically copied to the target user. Duplicate emails are only copied once.
 - **Other user-specific resources** (lists, tags, custom fields, sender domains, SMS gateways, journey references) are reset to `0`. The target user must configure these in the Journey Builder.
+- **Decision conditions** that check the source journey itself point at the copy and its own steps. When the target user is not the source user, a condition that checks another journey of the source user is reset to journey `0`, which matches no contact, and `DecisionJourneyRule` is added to `ResourcesReset`. The target user must pick a journey for it in the Journey Builder.
 - **Journey trigger** is always reset to `Manual`. The target user must configure the trigger.
 - **Journey status** is always set to `Disabled`.
 :::
