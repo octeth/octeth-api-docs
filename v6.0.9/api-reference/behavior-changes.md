@@ -26,10 +26,24 @@ An installation that ran v6.0.8 keeps `warn` when it logged any certificate fail
 
 ## Tier 2: shape and value changes
 
-None recorded yet.
+### Opens
+
+#### Gmail image-proxy opens count as human opens
+
+An open fetched through the Gmail image proxy (user agent containing `GoogleImageProxy` or `ggpht.com`) is now stored as a human open (octeth/oempro#4246). Gmail fetches the image when a person opens the message with images on, so these are real opens. Before, they were flagged as automated, and every reader that leaves automated opens out dropped them. These now include Gmail opens:
+
+- `campaign.recipients.activity.get` with `Activity=open`, the "Opened" recipient list.
+- A/B variation unique opens in `campaign.abtest.get` and on the campaign page.
+- Segment Opens rules and journey open rules that set `excludeAutomated: true`, and the email gateway's journey open segmentation.
+- The Subscriber Activity tab, which lists them as normal opens instead of inside the automated summary.
+
+`UniqueOpens`, `TotalOpens` and the open reports already counted these opens and do not change. Link clicks are unchanged: a click with the Gmail proxy user agent stays automated. Opens from Apple Mail Privacy Protection, the Yahoo proxy and the Outlook ranges stay automated, so the open list can still be shorter than the open counter.
+
+The upgrade reclassifies the Gmail-proxy opens stored before v6.0.9, in batches, once per installation. If it reports a failure, run `php5.6 cli/gmail_proxy_opens_backfill.php` in the `oempro_app` container.
 
 ## Upgrade checklist
 
+- If an integration reads `campaign.recipients.activity.get` with `Activity=open`, A/B variation opens, or a segment with `excludeAutomated`, expect more recipients after the upgrade: Gmail openers are now included, for past campaigns too.
 - Before upgrading, check the certificate failures your installation logged under `warn`: the `oempro_outbound_tls_failures_total` metric on `/metrics` (label `mode="warn"`) and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`, which name the host, port and user account. Fix or replace each endpoint they name. With no failures the upgrade switches to `enforce`, and with any it keeps `warn` until you set `enforce` yourself.
 
 ---

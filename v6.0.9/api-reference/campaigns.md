@@ -1881,7 +1881,7 @@ When `GroupBy` is `Subscribers`, the response returns a `Subscribers` array inst
 - v1 REST alias: `GET /api/v1/campaign.recipients.activity.get`. Legacy access via `/api.php` is also supported
 :::
 
-For a **sent** campaign, returns the per-subscriber engagement breakdown for a single activity type ("who opened", "who clicked", "who bounced", etc.), read from the MySQL `oempro_stats_*` tables. Results are grouped per subscriber (one row per subscriber/list), ordered by most recent activity, and paginated. This is the sent-campaign counterpart to `campaign.recipients.get`, which only previews the audience of unsent campaigns. Automated/bot opens and clicks are excluded (`IsAutomated=0`). Access is owner-scoped.
+For a **sent** campaign, returns the per-subscriber engagement breakdown for a single activity type ("who opened", "who clicked", "who bounced", etc.), read from the MySQL `oempro_stats_*` tables. Results are grouped per subscriber (one row per subscriber/list), ordered by most recent activity, and paginated. This is the sent-campaign counterpart to `campaign.recipients.get`, which only previews the audience of unsent campaigns. Automated/bot opens and clicks are excluded (`IsAutomated=0`). An open through the Gmail image proxy counts as a human open and is included. Apple Mail Privacy Protection and other prefetch opens are excluded here but counted in `UniqueOpens`, so the open list can be shorter than the counter. Access is owner-scoped.
 
 **Request Body Parameters:**
 
