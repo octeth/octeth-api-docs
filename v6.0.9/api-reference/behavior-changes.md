@@ -24,6 +24,16 @@ If this notice is still here when the release ships, there were no observable AP
 
 An installation that ran v6.0.8 keeps `warn` when it logged any certificate failure under `warn`, and the upgrade names the failing features and hosts. One that logged none switches to `enforce`. See [Outbound TLS Certificate Verification](/v6.0.9/getting-started/octeth-configuration#outbound-tls-certificate-verification).
 
+### Subscriber import
+
+#### The MySQL import type is removed from subscribers.import
+
+`subscribers.import` no longer accepts `ImportType=MySQL` (octeth/oempro#4287). The call now returns `Success: false` with error code `17` (import type not supported) before any connection is made, and the `ImportMySQLHost`, `ImportMySQLPort`, `ImportMySQLUsername`, `ImportMySQLPassword`, `ImportMySQLDatabase` and `ImportMySQLQuery` parameters are ignored. Error codes `10`, `11`, `12`, `14`, `15` and `16`, and the `MySQLError` response field, are no longer returned. The legacy user area's "import from a MySQL database" option is removed as well.
+
+The import type let any account point the server at a MySQL host of its choosing and run any SQL statement there, including against the installation's own database. This change ships without an opt-in flag because keeping the old behavior available would keep the hole open. To import contacts from an external MySQL database, use [List Sync](/v6.0.9/api-reference/lists#list-sync), which limits the hosts it connects to and accepts only a read-only `SELECT`.
+
+The bundled PHP configuration also turns off `LOAD DATA LOCAL INFILE` for every MySQL connection (`mysql.allow_local_infile` and `mysqli.allow_local_infile` are `Off`).
+
 ## Tier 2: shape and value changes
 
 ### Opens
@@ -53,6 +63,7 @@ Journeys cloned before v6.0.9 keep the old references. Open their Decisions in t
 
 ## Upgrade checklist
 
+- If an integration calls `subscribers.import` with `ImportType=MySQL`, move it to [List Sync](/v6.0.9/api-reference/lists#list-sync) before upgrading. After the upgrade the call returns error code `17`.
 - If an integration reads `ResourcesReset` from `journey.copytouser` and rejects values it does not know, add `DecisionJourneyRule`.
 - If an integration reads `campaign.recipients.activity.get` with `Activity=open`, A/B variation opens, or a segment with `excludeAutomated`, expect more recipients after the upgrade: Gmail openers are now included, for past campaigns too.
 - Before upgrading, check the certificate failures your installation logged under `warn`: the `oempro_outbound_tls_failures_total` metric on `/metrics` (label `mode="warn"`) and the ERROR entries "TLS certificate verification failed" in `data/logs/errors-*.log`, which name the host, port and user account. Fix or replace each endpoint they name. With no failures the upgrade switches to `enforce`, and with any it keeps `warn` until you set `enforce` yourself.

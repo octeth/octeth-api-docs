@@ -809,16 +809,16 @@ The modern endpoint provides:
 | APIKey    | String | No       | API key for authentication            |
 | ImportStep | Integer | Yes     | Import step: 1 or 2                   |
 | ListID    | Integer| No       | ID of the subscriber list             |
-| ImportType | String | Yes      | Import type: Copy, File, MySQL        |
+| ImportType | String | Yes      | Import type: Copy or File. `MySQL` was removed in v6.0.9 and returns error code 17 |
 | ImportData | String | Conditional | CSV data (required if ImportType = Copy) |
 | ImportFileName | String | Conditional | File name within the imports directory (required if ImportType = File). Provide a bare filename only — any path components are stripped (`basename`), so a value containing `/` or `..` is reduced to just the filename. |
-| ImportMySQLHost | String | Conditional | MySQL host (required if ImportType = MySQL) |
-| ImportMySQLPort | Integer | Conditional | MySQL port (required if ImportType = MySQL) |
-| ImportMySQLDatabase | String | Conditional | MySQL database (required if ImportType = MySQL) |
-| ImportMySQLQuery | String | Conditional | MySQL query (required if ImportType = MySQL) |
 | FieldTerminator | String | No | Field delimiter (default: ,)          |
 | FieldEncloser | String | No  | Field encloser (default: ")           |
 | MappedFields | Object | Conditional | Step 2 only. Maps each import column to a target field, **keyed by the column identifiers (`FIELD1`, `FIELD2`, …) returned in the Step 1 `ImportFields` response** — e.g. `{"FIELD1": "EmailAddress", "FIELD2": "5"}`. At least one column must map to `EmailAddress`. |
+
+::: danger Removed in v6.0.9 (#4287)
+The `MySQL` import type and its `ImportMySQLHost`, `ImportMySQLPort`, `ImportMySQLUsername`, `ImportMySQLPassword`, `ImportMySQLDatabase` and `ImportMySQLQuery` parameters are removed. It let the caller point the server at any MySQL host and run any SQL statement there. `ImportType=MySQL` now returns error code `17` before any connection is made. To import contacts from an external MySQL database, use [List Sync](/v6.0.9/api-reference/lists#list-sync) instead.
+:::
 
 ::: warning Fixed in v5.9.3 (#2338)
 Prior to v5.9.3, `File`-type imports through the public API always failed at Step 2 with error code `8` ("EmailAddress field not mapped"), because the nested `MappedFields` keys were case-folded and no longer matched the uppercase `FIELD1`/`FIELD2`/… column identifiers. This is fixed — send `MappedFields` keyed by the `FIELDn` identifiers exactly as returned in the Step 1 `ImportFields` response (case is normalized for you).
@@ -874,14 +874,8 @@ curl -X POST https://example.com/api.php \
 7: EmailAddress field mapped more than once
 8: EmailAddress field not mapped
 9: Missing ImportFileName parameter
-10: Missing ImportMySQLHost parameter
-11: Missing ImportMySQLPort parameter
-12: Missing ImportMySQLDatabase parameter
 13: Import file does not exist
-14: Missing ImportMySQLQuery parameter
-15: MySQL connection failed
-16: MySQL query failed
-17: Import type not supported
+17: Import type not supported (includes MySQL, removed in v6.0.9)
 18: File size exceeds maximum allowed size
 ```
 
