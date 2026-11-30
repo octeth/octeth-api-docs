@@ -790,6 +790,7 @@ Returns what in the authenticated user's journeys still points at the given Send
 
 - A Decision's "Journey email" condition in action mode (opened, clicked, unsubscribed, complained, bounced and their negations) names a Send email step by its `ActionID`. When that step is deleted the condition matches nobody and every contact takes the No path. `ActionIDs` returns those Decisions.
 - A Send email step stores the `EmailID` of the email it sends. `EmailIDs` returns those steps.
+- A segment's "Journey email" condition names a step the same way. Once the step is deleted, the segment keeps only the contacts that step emailed before and gains no new ones. With `IncludeSegments`, `ActionIDs` also returns those segments in `SegmentReferences`. Segments are not affected by `ExcludeJourneyID`.
 
 ::: tip API Usage Notes
 - Authentication required: User API Key
@@ -808,6 +809,7 @@ Returns what in the authenticated user's journeys still points at the given Send
 | ActionIDs | String | No* | Comma separated Send email step ids, at most 100. Returns the Decisions whose conditions name one of them. |
 | EmailIDs  | String | No* | Comma separated email ids, at most 100. Returns the Send email steps that send one of them. |
 | ExcludeJourneyID | Integer | No | Leave out the Decisions of this journey, for a client that checks the journey it is editing from its own unsaved state. |
+| IncludeSegments | Boolean | No | `true` also returns `SegmentReferences`: the caller's segments whose conditions name one of `ActionIDs`. Defaults to `false`, which leaves the response unchanged. |
 
 \* At least one of `ActionIDs` and `EmailIDs` is required.
 
@@ -834,6 +836,17 @@ curl -X GET https://example.com/api/v1/journey.references \
   }'
 ```
 
+```bash [With Segments]
+curl -X GET https://example.com/api/v1/journey.references \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "journey.references",
+    "SessionID": "your-session-id",
+    "ActionIDs": "412",
+    "IncludeSegments": true
+  }'
+```
+
 ```json [Success Response]
 {
   "Success": true,
@@ -848,6 +861,24 @@ curl -X GET https://example.com/api/v1/journey.references \
     }
   ],
   "EmailUsages": []
+}
+```
+
+```json [Success Response With Segments]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "DecisionReferences": [],
+  "EmailUsages": [],
+  "SegmentReferences": [
+    {
+      "SegmentID": 37,
+      "SegmentName": "Opened the welcome email",
+      "ListID": 4,
+      "ReferencedActionID": 412
+    }
+  ]
 }
 ```
 
@@ -873,11 +904,12 @@ curl -X GET https://example.com/api/v1/journey.references \
 4: Too many ids (at most 100 of each)
 5: Invalid ExcludeJourneyID parameter
 6: The journey references could not be read (HTTP 500)
+7: Invalid IncludeSegments parameter
 ```
 
 :::
 
-Errors 1 to 5 return HTTP 422.
+Errors 1 to 5 and 7 return HTTP 422.
 
 **DecisionReferences fields:**
 
