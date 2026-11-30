@@ -160,10 +160,12 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 5. **Session Management**
    ```bash
    SESSION_LIFETIME_DAYS=30                 # Session validity in whole days
-   SESSION_SECURE_COOKIE=false              # Enable for HTTPS/SSL only
+   SESSION_SECURE_COOKIE=false              # false: Secure whenever APP_URL is https://. true: always Secure
    SESSION_HTTPONLY_COOKIE=true             # HttpOnly flag on the session cookie (default: true)
    SESSION_SAMESITE=Lax                     # SameSite attribute of the session cookie: Strict, Lax or None (default: Lax)
    ```
+
+   `SESSION_SECURE_COOKIE` decides the Secure attribute of the session cookie, the remember-me cookies and the account switcher cookie in the legacy admin and user areas, and of the new user interface's session cookie. A Secure cookie is only sent over HTTPS. <Badge type="warning" text="Changed in v6.0.9" /> With `false`, the default, the cookies are Secure whenever `APP_URL` starts with `https://`, so an HTTPS installation needs no change and an HTTP-only development installation still signs in. `true` makes them Secure whatever `APP_URL` says. Before v6.0.9, `false` left the session cookie without the Secure attribute even on HTTPS, so an upgraded HTTPS installation now sends Secure cookies with no change to `.oempro_env`. The remember-me and account switcher cookies also carry `HttpOnly` and `SameSite=Lax`. The legacy areas apply the change on the next request, and the new user interface after `docker restart oempro_ui` (octeth/oempro#4044).
 
    `SESSION_HTTPONLY_COOKIE` keeps JavaScript from reading the legacy admin and user area session cookie, which protects the session against cross-site scripting. Leave it `true`. `SESSION_SAMESITE` sets the cookie's SameSite attribute. `Lax` lets a link from another site open Octeth while blocking cross-site form posts. `Strict` also drops the cookie on links from other sites, so a user who follows one is asked to log in again. `None` sends the cookie on every cross-site request and requires `SESSION_SECURE_COOKIE=true`. Both keys apply to the next request.
 
@@ -361,6 +363,14 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     A [Cloudflare Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) certificate is recommended (15-year validity, no renewal); set the Cloudflare SSL/TLS mode to **Full (strict)** so the edge↔origin hop stays encrypted. Drop the PEM in `_dockerfiles/certs/` (bind-mounted read-only into HAProxy at `/etc/ssl/app`) and set, e.g., `APP_DOMAIN_TLS_CERT=/etc/ssl/app/app.pem`. See `_dockerfiles/certs/README.md`. Restart the HAProxy container to apply; it logs the active strategy on boot. **Never** rely on Cloudflare "Flexible" mode (it leaves edge↔origin traffic unencrypted zone-wide).
 
     **Behind Cloudflare, also configure client IP resolution.** HAProxy hands the real client address from its TCP listener to the static-certificate TLS terminator over the PROXY protocol, so the address Octeth sees is the one that actually connected. Behind Cloudflare that is a Cloudflare edge server. List Cloudflare's IPv4 ranges in `TRUSTED_PROXIES`, or set `TRUST_CLOUDFLARE_CONNECTING_IP=true` with the origin firewalled to Cloudflare's ranges. See item 38, **Trusted Proxies / Client IP Resolution**, below.
+
+    **HTTP Strict Transport Security** <Badge type="tip" text="New in v6.0.9" />
+
+    ```bash
+    HSTS_MAX_AGE=86400               # Seconds browsers keep to HTTPS for the domain (default: one day). 0 clears the policy.
+    ```
+
+    Every response served over HTTPS, through Caddy on-demand TLS or through the static certificate above, carries `Strict-Transport-Security: max-age=<HSTS_MAX_AGE>`, including the error pages HAProxy generates itself. A browser that has seen it refuses plain `http://` for that exact host until the time runs out. The header has no `includeSubDomains` and no `preload`, so other hosts under the same domain are not affected. Responses served over plain HTTP do not carry it. The default of 86400 seconds (one day) keeps a mistake cheap to undo. Once every domain this installation serves (the app domain and the tracking domains) works over HTTPS, raise it, for example to `31536000` (one year). `0` tells browsers to forget the policy. The value must be 1 to 9 digits. Anything else, an empty value included, uses 86400, and a set but invalid value is reported in the HAProxy container log. Apply a change with `docker compose up -d --force-recreate haproxy` (octeth/oempro#4044).
 
 18. **Email Gateway Queue Monitor**
     ```bash
@@ -2115,7 +2125,7 @@ When moving from staging to production:
    APP_ENV=production
    OEMPRO_DEBUG=false
    OEMPRO_LOG_LEVEL=ERROR
-   SESSION_SECURE_COOKIE=true        # Only if using HTTPS
+   SESSION_SECURE_COOKIE=true        # Optional: already Secure when APP_URL is https://
    ```
 
 2. Update `system/.env`:
