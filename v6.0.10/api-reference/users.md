@@ -1190,7 +1190,7 @@ curl -X POST https://example.com/api/v1/user.apikey \
 
 | Field          | Type             | Description |
 |----------------|------------------|-------------|
-| APIKey         | String           | The generated API key token. |
+| APIKey         | String           | The generated API key token. This is the only response that returns it in full, so store it now. `user.apikey.list` shows only its last four characters (since v6.0.10). |
 | Note           | String           | Administrative note supplied at creation. |
 | IPAddress      | String           | **Deprecated**: kept for backward compatibility. Same value as `BoundIPAddress`. Prefer `BoundIPAddress` in new integrations. |
 | BoundIPAddress | String           | IP address the key is bound to, or `""` if unbound. |
@@ -1296,7 +1296,7 @@ curl -X GET https://example.com/api/v1/user.apikeys \
   "APIKeys": [
     {
       "APIKeyID": 17,
-      "APIKey": "7c7c-0a2b-66e2-3738-d373-5362-7ab9-9a68",
+      "APIKey": "********9a68",
       "Note": "Shopify sync",
       "BoundIPAddress": "",
       "CreatedAt": "2026-02-04 09:12:33",
@@ -1323,7 +1323,7 @@ No specific error codes for this endpoint
 | Field          | Type             | Description |
 |----------------|------------------|-------------|
 | APIKeyID       | Integer          | Internal numeric ID of the key. |
-| APIKey         | String           | The API key token. |
+| APIKey         | String           | The key masked: eight asterisks followed by its last four characters. The full key is returned only once, by `user.apikey.create`. Changed in v6.0.10 (before it, the full key) |
 | Note           | String           | Administrative note supplied at creation. |
 | BoundIPAddress | String           | IP address the key is bound to, or `""` if unbound. |
 | CreatedAt      | String (DATETIME)| Creation timestamp. Keys that pre-date the usage-tracking migration return the sentinel `"1970-01-01 00:00:00"`. Clients should render this as "Unknown". |
