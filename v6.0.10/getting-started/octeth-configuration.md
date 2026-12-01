@@ -239,12 +239,9 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
    TEST_MYSQL_TABLE_PREFIX=         # Test table prefix. Empty = oempro_
    ```
 
-9. **Error Tracking (Bugsnag / Sentry)**
-   ```bash
-   BUGSNAG_API=                     # Bugsnag API key for error reporting. Empty = disabled
-   SENTRY_API=                      # Sentry DSN for error reporting. Empty = disabled
-   SENTRY_ENV=                      # Environment label reported to Sentry (e.g. production, staging)
-   ```
+9. **Error Tracking (retired in v6.0.10)**
+
+   Octeth no longer ships the Bugsnag and Sentry SDKs (issue #4042), so `BUGSNAG_API`, `SENTRY_API` and `SENTRY_ENV` are ignored. Errors go to the local logs only: `data/logs/errors-YYYY-MM-DD.log` for the application and workers, and `system/storage/logs/laravel-YYYY-MM-DD.log` for the backend, which `./cli/octeth.sh logs:tail` reads. An upgrade leaves the three keys in `.oempro_env` as they are. Delete them when convenient: `env:validate` names each one as an unknown setting until you do.
 
 10. **Local Development Send Engine**
 
@@ -2290,7 +2287,7 @@ Environment files use a simple `KEY=value` format. Important rules:
 - No parentheses `()` or equal signs `=` in comments
 - Quote values with spaces: `APP_NAME="My Company"`
 - Comments start with `#`
-- Empty values are allowed: `SENTRY_API=`
+- Empty values are allowed: `MAXMIND_CITYDB_PATH=`
 - `/opt/octeth/cli/octeth.sh env:validate .oempro_env` also warns about a key that Octeth does not know, which is usually a typo. The warning names the key and never prints its value, and it does not fail the check.
 :::
 
