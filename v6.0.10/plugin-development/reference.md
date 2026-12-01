@@ -262,6 +262,21 @@ A screen that prints its own HTML instead of the admin layout must send the toke
 
 For AJAX calls, send the same value in the `X-Octeth-CSRF-Token` header. The field is removed from `$_POST` once it is checked, so a settings screen that saves every posted key does not store it.
 
+## User Screens and the CSRF Token
+
+Since v6.0.10, every POST (and any other method except GET, HEAD and OPTIONS) to a legacy user-area screen protected by `UserAuth::IsLoggedIn(false, InterfaceAppURL(true) . '/user/')` must carry the user's CSRF token. A request without it gets a 403 and nothing runs. The user token is separate from the administrator's, so one never passes the other's check.
+
+A plugin user screen that renders the standard user layout (`desktop/layouts/user_header.php`) needs no change. The layout loads the same script as the admin layout, which adds the token to every same-origin POST form and to every same-origin AJAX call.
+
+A screen that prints its own HTML instead must send the token itself:
+
+```php
+<?php Core::LoadObject('user_csrf'); ?>
+<input type="hidden" name="UserCSRFToken" value="<?php print(htmlspecialchars(UserCSRF::Token(), ENT_QUOTES, 'UTF-8')); ?>" />
+```
+
+For AJAX calls, send the same value in the `X-Octeth-User-CSRF-Token` header. Calls to `api.php` are not affected.
+
 ## Hook Naming Conventions
 
 Octeth hooks follow consistent naming patterns for easy discovery and understanding:
