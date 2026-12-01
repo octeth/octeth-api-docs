@@ -138,6 +138,14 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
    Every item is checked before it is shown: plain text only, links only to `https://` addresses. An installation without internet access shows "cannot be reached right now" in the section and tries again every 30 minutes. Set `ADMIN_NEWS_FEED_ENABLED=false` to make no request at all.
 
+   **Gravatar avatars.** <Badge type="warning" text="Changed in v6.0.10" /> One key decides whether the legacy admin and user areas show Gravatar images (the user header, the account switcher and the subscriber pages):
+
+   ```bash
+   GRAVATAR_ENABLED=false                   # false (default): initials or a bundled default avatar, no request. true: load avatars from gravatar.com
+   ```
+
+   With `true`, every browser that shows an avatar requests it from gravatar.com with an md5 hash of the email address, which identifies the address to Gravatar. With `false`, the default, the pages show the person's initials or a bundled default avatar and make no request to gravatar.com. Upgraded installations get `GRAVATAR_ENABLED=false` too, so set it to `true` to keep Gravatar images. The change applies on the next page load (octeth/oempro#4043).
+
    ```bash
    EMAIL_VERIFICATION_API_URL=https://my.octeth.com/api/email-verification/v1   # Email verification API in the Octeth client area. Change it only for a staging or development client area
    ```
@@ -186,7 +194,6 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 6. **Feature Flags**
    ```bash
    DEMO_MODE_ENABLED=false                  # Disable email delivery for demo
-   DISABLE_LATEST_NEWS=false                # Disable news from Octeth servers
    CREDITS_SYSTEM_ENABLED=true              # Enable credit-based delivery
    SKIP_SMTP_DELIVERY=false                 # Skip real SMTP delivery (perf testing only)
    ```
@@ -1770,7 +1777,6 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     | `ALLOW_SAME_USER_EMAILADDRESS` | `false` | Commented | Lets several user accounts share one email address. |
     | `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE` | `INLINE` | Commented | How a subscription form passes the new subscriber to its redirect page: `INLINE` or `POST-JSON`. |
     | `DEMO_MODE_ENABLED` | `false` | Commented | Demo mode: email delivery and other core tasks are disabled. |
-    | `DISABLE_LATEST_NEWS` | `false` | Commented | Hides the news fetched from Octeth servers in the admin area. |
     | `CREDITS_SYSTEM_ENABLED` | `true` | Commented | Credit system for email delivery. When `false`, credit checks and deductions are skipped. |
     | `MAINTENANCE_MODE_REDIRECT_TO` | empty | Commented | URL visitors are sent to while maintenance mode is on. Empty shows the built-in maintenance page. |
     | `MYSQL_ERRORS_ON_SCREEN` | `false` | Commented | Shows MySQL errors on screen. Never enable it on a production install. |
@@ -2764,7 +2770,6 @@ For a white-label client who needs custom settings:
 
    return [
        'OCTETH_TRACKERS' => false,              // Remove Octeth branding
-       'DISABLE_LATEST_NEWS' => true,           // No Octeth news
        'DISPLAY_CREDIT_NOTICE' => false,        // Hide credit warnings
        'DISPLAY_LIMIT_NOTICE' => false,         // Hide limit warnings
    ];

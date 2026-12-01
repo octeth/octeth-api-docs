@@ -32,7 +32,8 @@ Release in progress. Changelog will be updated upon release.
 
 ### Upgrade Notes
 
-- (To be documented)
+- **Gravatar avatars are off by default** - The upgrade adds `GRAVATAR_ENABLED=false` to `.oempro_env`, so the legacy admin and user areas show initials or a default avatar instead of Gravatar images and no longer send gravatar.com a hash of each shown email address. Set `GRAVATAR_ENABLED=true` to keep Gravatar images (#4043)
+- **`DISABLE_LATEST_NEWS` removed** - The setting switched off an Octeth blog feed request that the product no longer makes, so it can be deleted from `.oempro_env` (#4043)
 
 ### Deprecations
 
