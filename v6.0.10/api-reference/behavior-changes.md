@@ -10,8 +10,6 @@ This page lists every deliberate change in v6.0.10 that an existing integration 
 
 ::: info Release in progress
 This page is written as changes merge during the release cycle, not at release time. A deliberate contract change reads as an ordinary bug fix in the commit log, so a page assembled from commit subjects at the end of a cycle will miss it.
-
-If this notice is still here when the release ships, there were no observable API behavior changes in v6.0.10.
 :::
 
 ## Tier 1: changes that can break an integration
@@ -20,11 +18,13 @@ None recorded yet.
 
 ## Tier 2: shape and value changes
 
-None recorded yet.
+### `admin.bounce.webhook.get` reveals `BOUNCE_WEBHOOK_SECRET`
+
+`SignatureSecret` is now the value of the new `BOUNCE_WEBHOOK_SECRET` setting instead of a value derived from `ADMIN_API_KEY` (issue #4310). The response shape is unchanged. On an upgraded install the upgrade pins the previous value into the setting, so the command returns the same secret as before until you change `BOUNCE_WEBHOOK_SECRET`. A fresh install returns its own random value. Rotating `ADMIN_API_KEY` no longer changes the secret, and the secret no longer authorizes Octeth's internal `/system/*` calls.
 
 ## Upgrade checklist
 
-Nothing to check yet.
+- If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotate it once after upgrading to separate the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
 
 ---
 

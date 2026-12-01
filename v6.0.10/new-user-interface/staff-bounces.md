@@ -59,10 +59,10 @@ When `BOUNCE_WEBHOOK_AUTH_ENABLED=true` is set in `.oempro_env`, the webhook ref
 The signature is masked. Click **Reveal** to show it and the **Copy** button. It is hidden again as soon as you do anything else on the screen. Each reveal is recorded in the staff audit log.
 
 ::: warning
-The signature is derived from the install's `ADMIN_API_KEY`. To change it, rotate `ADMIN_API_KEY`, and then update every bounce sender, because their old signature stops working.
+The signature is the `BOUNCE_WEBHOOK_SECRET` value in `.oempro_env`. From v6.0.10 it does not change when `ADMIN_API_KEY` is rotated. To change it, set a new value there, recreate the containers, and then update every bounce sender, because their old signature stops working. On v6.0.9 and earlier the signature was derived from `ADMIN_API_KEY`, so rotating that key broke every sender.
 :::
 
-When the screen says the signature cannot be derived, `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set. Set both before you turn authentication on.
+When the screen says no signature is configured, `BOUNCE_WEBHOOK_SECRET` is empty and `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set either. Set `BOUNCE_WEBHOOK_SECRET` before you turn authentication on. A refused bounce POST is logged and counted, and `./cli/octeth.sh health:check` reports it, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
 
 ### Sender configuration for PowerMTA
 

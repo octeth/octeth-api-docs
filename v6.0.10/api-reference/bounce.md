@@ -663,10 +663,10 @@ curl -X POST https://example.com/api/v1/admin.bounce.feedback.get \
 Returns what a bounce sender (PowerMTA through Logstash, or fluentd) needs to post bounces to `/system/bounce_webhook`: whether `BOUNCE_WEBHOOK_AUTH_ENABLED` is on, the webhook URL and the signature header. The signature secret itself is returned only with `Reveal`.
 
 ::: warning The signature secret is a credential
-The secret is derived from `OEMPRO_PASSWORD_SALT` and `ADMIN_API_KEY`, and it also signs Octeth's own calls to its private `/system/*` services. It is returned only when `Reveal` is `1`, every reveal is written to the application log with the AdminID, and a reveal is refused in demo mode. To change it, rotate `ADMIN_API_KEY`, which changes it for every sender already configured.
+The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.10). It is returned only when `Reveal` is `1`, every reveal is written to the application log with the AdminID, and a reveal is refused in demo mode. To change it, set a new `BOUNCE_WEBHOOK_SECRET`, which changes it for every sender already configured. Rotating `ADMIN_API_KEY` does not change it. Before v6.0.10 the secret was derived from `OEMPRO_PASSWORD_SALT` and `ADMIN_API_KEY` and also signed Octeth's own calls to its private `/system/*` services. When `BOUNCE_WEBHOOK_SECRET` is empty, that derived value is still returned as a fallback.
 :::
 
-`SecretAvailable` is `false` when `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set, and a reveal then returns no secret. `WebhookURL` is the endpoint without its query string: the sender adds `?type=pmta` or `?type=fluentd`.
+`SecretAvailable` is `false` when `BOUNCE_WEBHOOK_SECRET` is empty and `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set either, and a reveal then returns no secret. `WebhookURL` is the endpoint without its query string: the sender adds `?type=pmta` or `?type=fluentd`.
 
 **Request Body Parameters:**
 

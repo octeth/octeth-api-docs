@@ -116,3 +116,11 @@ Each family is only written when its query succeeds. If a query fails the gauge 
 |---|---|---|
 | `octeth_delivery_server_down{delivery_server_id}` | Gauge | `1` while the server is down, `0` while it is up. One series per delivery server, refreshed at scrape time |
 | `octeth_delivery_server_connect_failures_total{delivery_server_id}` | Counter | Failed connections recorded by the Email Gateway and autoresponder workers |
+
+## Bounce Webhook Refusals <Badge type="tip" text="New in v6.0.10" />
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `octeth_bounce_webhook_rejected_total{reason}` | Counter | Bounce POSTs to `/system/bounce_webhook` refused with HTTP 401 while `BOUNCE_WEBHOOK_AUTH_ENABLED` is on. `reason` is `missing` (no `X-Octeth-Signature` header), `mismatch` (wrong value) or `unconfigured` (no secret set) |
+
+Any increase means a bounce sender's bounces are being dropped, so hard bounces are not suppressed. Alert on `increase(octeth_bounce_webhook_rejected_total[15m]) > 0`. The `BounceWebhookAuth` row of `./cli/octeth.sh health:check` reports the same refusals over the last hour.

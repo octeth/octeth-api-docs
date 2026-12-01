@@ -97,7 +97,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
    **Retiring `HASH_IDS_SALT_PREVIOUS`.** There is no automatic expiry. Keep it for at least 12 months after the rotation, since a tracker snippet or a provider callback URL keeps the old id until someone updates it. Before you remove it, update the tracker snippet on every customer site, set up each ClickBank integration again, and update the callback URLs at each SMS provider, then remove the line from `.oempro_env` by hand and run `./cli/octeth.sh backend:restart`. Ids made with the old salt stop resolving at that point. If you rotate because the old salt leaked, note that while `HASH_IDS_SALT_PREVIOUS` holds it, anyone who has it can still produce ids that resolve. Shorten the grace period in that case and accept that old ids break.
 
-   **Why `OEMPRO_PASSWORD_SALT` cannot be rotated.** Passwords set before v6.0.8 are stored with it until the account next signs in with its password, so a new value would lock out every account that has not signed in since the upgrade. `security:rotate-salt --salt=password` refuses with this explanation. Passwords set or upgraded from v6.0.8 on are stored with `password_hash()`, which keeps a salt per account and does not use this value. It is also part of `CADDY_DOMAIN_VERIFY_CODE` and the bounce webhook secret, described below.
+   **Why `OEMPRO_PASSWORD_SALT` cannot be rotated.** Passwords set before v6.0.8 are stored with it until the account next signs in with its password, so a new value would lock out every account that has not signed in since the upgrade. `security:rotate-salt --salt=password` refuses with this explanation. Passwords set or upgraded from v6.0.8 on are stored with `password_hash()`, which keeps a salt per account and does not use this value. It is also part of `CADDY_DOMAIN_VERIFY_CODE`, described below. From v6.0.10 it is no longer part of the bounce webhook secret, which is `BOUNCE_WEBHOOK_SECRET`.
 
    **License key and limits.** Copy the license key for the installation's domain from the license page at my.octeth.com. It is one line of about 800 characters, `base64url(payload).base64url(signature)`. The same key shown as a `-----BEGIN OCTETH LICENSE-----` / `-----END OCTETH LICENSE-----` block, or wrapped over several lines, works too: the BEGIN and END lines and all spaces and line breaks are removed before it is checked. Octeth verifies the key offline (Ed25519, with the public keys shipped in the release and never fetched) and takes the edition, the user account limit and the active subscriber limit from it. A key issued before subscriber limits were added means 10,000 subscribers for a Community license and unlimited for a paid one. Only the `APP_URL` host counts as the installation's domain, compared without case and without a leading `www.`.
 
@@ -586,6 +586,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     ```bash
     BOUNCE_WEBHOOK_AUTH_ENABLED=true    # Require a signature header on /system/bounce_webhook (fresh installs enforce; upgrades keep their existing value)
+    BOUNCE_WEBHOOK_SECRET=<generated>   # The value senders send in X-Octeth-Signature. Independent of ADMIN_API_KEY since v6.0.10
     ```
 
     `https://{host}/system/bounce_webhook` is internet-exposed by design — PMTA/Logstash/fluentd senders POST bounce events to it from external mail servers — and was historically **unauthenticated**, so anyone on the internet could forge hard bounces for arbitrary recipient addresses and corrupt bounce reporting.
@@ -596,7 +597,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     X-Octeth-Signature: <secret>
     ```
 
-    where `<secret>` is derived deterministically as `sha256(OEMPRO_PASSWORD_SALT + ADMIN_API_KEY + OEMPRO_PASSWORD_SALT)` — the same derivation pattern as `CADDY_DOMAIN_VERIFY_CODE`, so no new secret is stored. The admin **Bounce Processing** page displays the current secret and a ready-to-copy sender configuration (Logstash `http` output) that already embeds the header. Both the `type=pmta` and `type=fluentd` processing paths are gated; a missing or invalid signature returns **HTTP 401** and nothing is processed (no bounce is registered, no stats row is written).
+    where `<secret>` is the value of `BOUNCE_WEBHOOK_SECRET`. The staff **Bounce processing** screen reveals the current secret and shows a ready-to-copy sender configuration (Logstash `http` output) that already embeds the header. Both the `type=pmta` and `type=fluentd` processing paths are gated; a missing or invalid signature returns **HTTP 401** and nothing is processed (no bounce is registered, no stats row is written).
 
     - **Fresh installations enforce; no upgrade ever turns it on.** From v6.0.0 the shipped `_dockerfiles/examples/.oempro_env.example` is `true`, so a new installation is authenticated from day one, when no sender exists yet to break. The **code** default stays `false`, and an absent or empty value is treated as OFF. Three cases, and all three leave an upgrade working:
 
@@ -607,7 +608,16 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
         The annotation is read by `merge_single_env()` in `cli/commands/upgrade.sh` and applies only on the upgrade path. It is used for this setting and not for the others that changed in this release, because enabling bounce authentication where a sender is already configured makes every bounce POST answer 401, and that failure appears only at the sender, so bounce processing would stop with Octeth reporting nothing.
     - **Enable it in this order:** first configure your sender to send the `X-Octeth-Signature` header (the admin **Bounce Processing** page shows the current secret and a ready-to-copy Logstash `http` output sample that already embeds it), *then* set this to `true` and restart. Reversing that order means every bounce POST is rejected with HTTP 401 in the interval — and because the failure happens at the sender, Octeth surfaces no error of its own. Bounce data drives suppression and deliverability, so the loss is quiet and compounding.
     - **Trade-off:** a static header is *not* a per-request HMAC. It does **not** stop replay of a captured valid POST, but — unlike a secret placed in the URL — it is **not written to access logs or referrers**, and it closes the unauthenticated-forgery vector entirely.
-    - **Rotation:** because the secret derives from `OEMPRO_PASSWORD_SALT` and `ADMIN_API_KEY`, rotating either value changes the secret and requires updating every configured sender with the new header.
+    - **Rotation:** from v6.0.10, rotating `ADMIN_API_KEY` or `OEMPRO_PASSWORD_SALT` does not change the bounce secret, so bounce senders keep working. On v6.0.9 and earlier the secret was derived from those two values, and rotating either one broke every configured sender until it was given the new value. To rotate the bounce secret itself, see `BOUNCE_WEBHOOK_SECRET` below.
+
+    **`BOUNCE_WEBHOOK_SECRET`** <Badge type="tip" text="New in v6.0.10" /> holds the value bounce senders send in `X-Octeth-Signature`. It is its own secret: it authorizes bounce POSTs and nothing else, and no other setting changes it (issue #4310).
+
+    - **Fresh installation:** the installer writes a random 64-character value and does not print it. Reveal it on the staff **Bounce processing** screen when you configure a sender.
+    - **Upgrade to v6.0.10:** when the key is missing or empty, the upgrade writes the value the install used before, `sha256(OEMPRO_PASSWORD_SALT + ADMIN_API_KEY + OEMPRO_PASSWORD_SALT)`, read the way the application reads `.oempro_env`. Configured senders keep working with no change, and from then on the value no longer follows `ADMIN_API_KEY`. If you already rotated `ADMIN_API_KEY` and your senders are failing, the upgrade pins the value for the current key, which is the one the staff screen shows. Update the senders to it.
+    - **Separating it from the internal signature:** right after the upgrade, the pinned value still equals the internal signature Octeth uses for its own calls to private `/system/*` services, because both come from the same derivation. Rotate `ADMIN_API_KEY` once after upgrading. This no longer affects bounce senders, and it means a leaked sender configuration no longer exposes an internal credential.
+    - **Empty value:** if the key is empty (for example an `.oempro_env` generated by your own tooling), the webhook falls back to the derived value so nothing breaks. It logs a WARNING at most once an hour, and `./cli/octeth.sh health:check` reports a warning, because the next `ADMIN_API_KEY` rotation would break every sender. Set the key to the value your senders use.
+    - **To rotate it:** set a new random value (for example `openssl rand -hex 32`) in `.oempro_env`, recreate the containers with `./cli/octeth.sh docker:up`, then update every sender. Senders still on the old value get HTTP 401 until they are updated.
+    - **Refused requests are visible:** each refused bounce POST is counted in `octeth_bounce_webhook_rejected_total{reason}` on `/metrics` ([Monitoring](./monitoring)), and the first refusal per reason each minute is logged at WARNING in the Laravel log (`system/storage/logs/laravel-YYYY-MM-DD.log`) as `[bounce_webhook] bounce POST refused with HTTP 401`, with the reason, the `type` parameter and the sender address, never the signature. `./cli/octeth.sh health:check` shows a `BounceWebhookAuth` row: a warning when signed bounce POSTs were refused in the last hour, and a failure when at least 5 were refused and none accepted, which means bounce processing is down.
 
 33. **Fluentd Bounce Webhook Batch Size**
 
@@ -989,9 +999,10 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     internet with at most a source-address allow-list in front of them.
 
     Every caller shipped with Octeth now sends the `X-Octeth-Signature` header, the same shared
-    secret `/system/search_translator` and the bounce webhook use
+    secret `/system/search_translator` uses
     (`sha256(OEMPRO_PASSWORD_SALT + ADMIN_API_KEY + OEMPRO_PASSWORD_SALT)`). Nothing needs to be
-    configured for the product's own callers.
+    configured for the product's own callers. The bounce webhook used this value too until
+    v6.0.10, when it moved to its own `BOUNCE_WEBHOOK_SECRET`.
 
     - `true`: a request to one of these services without a valid header answers HTTP 401 with
       `{"error":"unauthorized access"}`, whether it comes from inside the Docker network or from the
