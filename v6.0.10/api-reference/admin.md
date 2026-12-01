@@ -4342,6 +4342,112 @@ NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
 
 :::
 
+## Admin Security Log
+
+<Badge type="info" text="GET" /> `/api/v1/admin.securitylog.get`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication is done by Admin API Key or admin SessionID
+- Required privilege: `Security`, checked even when `ADMIN_API_ENFORCE_PRIVILEGES` is off
+- Rate limit: 100 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Lists administrator security events, newest first: sign-ins and failed sign-ins, password changes, two-factor changes, and API keys issued or revoked. No entry ever holds a password, a key, a token or a code. Dates are UTC. Entries are kept for `AUDIT_LOG_RETENTION_DAYS` days (default 365).
+
+Which actions write an event:
+
+| Event | Written by |
+|---|---|
+| `sign_in` | `admin.login` (password, or the superauth power code) and the legacy admin's remembered browser. A failed sign-in is written only when the username belongs to an administrator, and a locked-out administrator gets at most one `locked` entry every 15 minutes. Requests authenticated with an `AdminAPIKey` write nothing: they are per-request authentication, not sign-ins |
+| `password_changed` | `admin.update` (own password, also a wrong `CurrentPassword`), `admin.passwordreset`, `admin.subadmin.update` with `Password`. Resubmitting the current password writes nothing |
+| `two_factor_enabled` | `admin.2fa.enable`, once the stored setting shows it on |
+| `two_factor_disabled` | `admin.2fa.disable` (also a wrong `CurrentPassword`), `admin.subadmin.2fa.reset`, and the recovery key at sign-in |
+| `api_key_created` | `admin.subadmin.apikey.regenerate`, `admin.agentkey.create` |
+| `api_key_revoked` | `admin.subadmin.apikey.revoke`, `admin.agentkey.revoke`, `admin.agentkey.revokeself` |
+
+`Outcome` is `success` or one of `invalid_password`, `invalid_tfa_code`, `invalid_recovery_key`, `locked`, `ip_denied`, `wrong_current_password`. `Method` is how it happened: `password`, `remember_me`, `power_code`, `recovery_key`, `self`, `reset`, `admin`, `sub_admin_key` or `agent_key`. `ActorAdminID` is the administrator who acted (for a sign-in, the one signing in) and `TargetAdminID` the other administrator affected, if any. `KeyID` is an AI assistant key's ID. Names are `null` once the administrator is deleted.
+
+**Request Body Parameters:**
+
+| Parameter   | Type    | Required | Description |
+|-------------|---------|----------|-------------|
+| Command     | String  | Yes      | API command: `admin.securitylog.get` |
+| SessionID   | String  | No       | Session ID obtained from `admin.login` |
+| AdminAPIKey | String  | No       | Admin API key (master or per-sub-admin) |
+| Event       | String  | No       | One event name from the table above |
+| Outcome     | String  | No       | `success`, `failure` (every outcome but success) or one failure outcome |
+| AdminID     | Integer | No       | Only entries where this administrator acted or was affected |
+| DateFrom    | String  | No       | UTC, `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`, inclusive |
+| DateTo      | String  | No       | UTC, `YYYY-MM-DD` (to the end of that day) or `YYYY-MM-DD HH:MM:SS`, inclusive |
+| Limit       | Integer | No       | 1 to 200, default 50 |
+| Cursor      | String  | No       | The `NextCursor` of the previous page |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/admin.securitylog.get \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "admin.securitylog.get",
+    "AdminAPIKey": "your-admin-api-key",
+    "Outcome": "failure",
+    "Limit": 50
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Entries": [
+    {
+      "LogID": 12,
+      "Event": "sign_in",
+      "Outcome": "invalid_password",
+      "Method": "password",
+      "ActorAdminID": 2,
+      "ActorUsername": "support",
+      "ActorName": "Support Desk",
+      "TargetAdminID": null,
+      "TargetUsername": null,
+      "TargetName": null,
+      "KeyID": null,
+      "IPAddress": "198.51.100.23",
+      "UserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "CreatedAt": "2026-11-29 03:40:00"
+    }
+  ],
+  "NextCursor": "20261129034000-12",
+  "RetentionDays": 365
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 1,
+  "ErrorText": "Event must be one of sign_in, password_changed, two_factor_enabled, two_factor_disabled, api_key_created, api_key_revoked"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Event is not a known event
+2: Outcome is not success, failure or a known failure outcome
+3: AdminID is not a positive ID
+4: DateFrom or DateTo is not a valid UTC date, or DateFrom is after DateTo
+5: Limit is not between 1 and 200
+6: Cursor is not valid
+7: The log could not be read
+99999: The administrator does not hold the Security privilege
+```
+
+:::
+
 ## Get Admin Privileges
 
 <Badge type="info" text="GET" /> `/api/v1/admin.privileges.get`
