@@ -971,7 +971,7 @@ curl -X POST https://example.com/api.php \
 0: Success
 1: Missing required parameter (DomainID)
 2: Domain not found or access denied
-3: The credential could not be recorded for the team member who created it (the v6.0.5 database migration has not run). Nothing was created.
+3: The credential could not be created: it could not be recorded for the team member who created it (the v6.0.5 database migration has not run), or its password could not be encrypted. Nothing was created.
 ```
 
 :::
