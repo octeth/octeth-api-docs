@@ -22,9 +22,14 @@ None recorded yet.
 
 `SignatureSecret` is now the value of the new `BOUNCE_WEBHOOK_SECRET` setting instead of a value derived from `ADMIN_API_KEY` (issue #4310). The response shape is unchanged. On an upgraded install the upgrade pins the previous value into the setting, so the command returns the same secret as before until you change `BOUNCE_WEBHOOK_SECRET`. A fresh install returns its own random value. Rotating `ADMIN_API_KEY` no longer changes the secret, and the secret no longer authorizes Octeth's internal `/system/*` calls.
 
+### 2FA recovery keys are stored as a hash, SMS webhook secrets are encrypted
+
+Once two-factor authentication is on, Octeth keeps only a one-way hash of the recovery key for user accounts, administrators and team members (issue #4342). The key is still shown once at enrolment, by `admin.2fa.provision`, `member.2fa.enrol` and the `user.update` call that enables 2FA (`MFA_RecoveryCode`), and it still turns 2FA off at `user.login`, `user.switch`, `admin.login` and `member.login`. One value changes: when a user account that turned 2FA off with its recovery key enables 2FA again, `MFA_RecoveryCode` is a new key instead of the previous one, because the previous one can no longer be read. The SMS gateway webhook secret is stored encrypted with `SECRETS_KEYS`. `admin.smsgateway.webhook.get`, `admin.smsgateway.webhook.rotate` and the callback URLs return the same plaintext secret as before.
+
 ## Upgrade checklist
 
 - If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotate it once after upgrading to separate the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
+- Downgrading after v6.0.10 has run its upgrade: recovery keys of accounts with 2FA on no longer work (the password and the authenticator code still do), and enforced SMS delivery reports and inbound messages are refused until each gateway's webhook secret is rotated on the older version. Keep the pre-upgrade database backup if you may need to roll back.
 
 ---
 
