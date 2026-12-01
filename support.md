@@ -170,8 +170,9 @@ Need help with implementation?
 [https://octeth.com/privacy](https://octeth.com/privacy-policy/)
 
 ### Security
-- Report security issues to [hello@octeth.com](mailto:hello@octeth.com)
+- Report security issues to [security@octeth.com](mailto:security@octeth.com)
 - Do not post security vulnerabilities publicly
+- See [Reporting a Security Issue](/security) for what to include and how we respond
 - Responsible disclosure program available
 
 ## Company Information

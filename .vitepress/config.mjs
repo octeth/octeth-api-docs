@@ -152,7 +152,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -281,7 +282,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -411,7 +413,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -541,7 +544,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -671,7 +675,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -818,7 +823,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -967,7 +973,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -1126,7 +1133,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -1330,7 +1338,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -1534,7 +1543,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -1738,7 +1748,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -1941,7 +1952,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -2143,7 +2155,8 @@ export default defineConfig({
                         {text: 'Try Octeth', link: '/try-octeth'},
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -2337,7 +2350,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -2529,7 +2543,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -2719,7 +2734,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -2928,7 +2944,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3054,7 +3071,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3174,7 +3192,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3294,7 +3313,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3414,7 +3434,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3533,7 +3554,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3651,7 +3673,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3768,7 +3791,8 @@ export default defineConfig({
                     items: [
                         {text: 'Changelog', link: '/changelog'},
                         {text: 'Roadmap', link: '/roadmap'},
-                        {text: 'Support', link: '/support'}
+                        {text: 'Support', link: '/support'},
+                        {text: 'Security', link: '/security'}
                     ]
                 },
                 {
@@ -3841,7 +3865,8 @@ export default defineConfig({
                         items: [
                             {text: 'Changelog', link: '/changelog'},
                             {text: 'Roadmap', link: '/roadmap'},
-                            {text: 'Support', link: '/support'}
+                            {text: 'Support', link: '/support'},
+                            {text: 'Security', link: '/security'}
                         ]
                     },
                     {
@@ -3880,7 +3905,8 @@ export default defineConfig({
                         items: [
                             {text: 'Changelog', link: '/changelog'},
                             {text: 'Roadmap', link: '/roadmap'},
-                            {text: 'Support', link: '/support'}
+                            {text: 'Support', link: '/support'},
+                            {text: 'Security', link: '/security'}
                         ]
                     },
                     {
