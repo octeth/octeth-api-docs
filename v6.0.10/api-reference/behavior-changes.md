@@ -75,6 +75,10 @@ Unchanged: sources with **Return User Data** (the JSON response, including `_Ses
 
 A <code v-pre>{{ if }}</code>, <code v-pre>{{ elseif }}</code> or <code v-pre>{{ unless }}</code> condition in an email, SMS, journey webhook or header can now hold only merge tags, quoted values, numbers, `true`, `false`, `null`, parentheses and operators (issue #4417). A condition with anything else is treated like a condition with a syntax error: the content is sent with its merge tags unparsed. Text outside the tags is always sent as written. Comparisons between a merge tag and a number now give the same result on every PHP version Octeth runs, so a condition such as <code v-pre>{{ if Subscriber:Points == 0 }}</code> with an empty field takes the first branch, as it always has on the PHP 5.6 workers.
 
+### `set_value()` escapes a form field every time it is printed
+
+The classic interface's `set_value()` form helper now HTML-escapes its value on every call (issue #3420). Before, it escaped a field only the first time a page printed it and returned the raw value on later calls for the same field name, so a page that showed one field twice printed the second copy unescaped. A custom plugin template that printed a field twice and wrapped the later copy in `esc()` or `htmlspecialchars()` to make up for it now shows that copy double-encoded (`&amp;amp;` instead of `&amp;`). Plugins that print `set_value()` directly need no change.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
@@ -90,6 +94,7 @@ A <code v-pre>{{ if }}</code>, <code v-pre>{{ elseif }}</code> or <code v-pre>{{
 - Downgrading after v6.0.10 has run its upgrade: recovery keys of accounts with 2FA on no longer work (the password and the authenticator code still do), and enforced SMS delivery reports and inbound messages are refused until each gateway's webhook secret is rotated on the older version. Keep the pre-upgrade database backup if you may need to roll back.
 
 - If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
+- If a custom plugin template wraps a repeated `set_value()` call in `esc()` or `htmlspecialchars()`, remove the wrapper, or that copy shows double-encoded.
 ---
 
 Previous releases: [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)
