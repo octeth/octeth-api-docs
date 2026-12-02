@@ -129,7 +129,7 @@ curl -X GET "https://example.com/api.php?Command=system.health.check&adminapikey
     "Supervisor": "# campaign_delivery_worker: STOPPED # journey_worker: FATAL ",
     "SendEngine": "No send engine containers running",
     "AdminFrontend": "OK",
-    "UserFrontend": "Backend user login form action is not found",
+    "UserFrontend": "The new user interface sign-in page did not load (HTTP 502). Check: docker logs oempro_ui, then run ./cli/octeth.sh docker:up, or docker restart oempro_ui.",
     "FilePermissions": "logs/campaign_delivery.log: expected 0664, 0660, 0644 or 0640, found 0666"
   }
 }
@@ -180,7 +180,7 @@ The endpoint performs comprehensive health checks on the following components:
 - **Supervisor**: Process manager status for all managed processes
 - **SendEngine**: Send engine container discovery and supervisor process status
 - **AdminFrontend**: Admin login page renders on the origin server, with the expected login form <Badge type="tip" text="Changed in v6.0.1" />
-- **UserFrontend**: User login page renders on the origin server, with the expected login form <Badge type="tip" text="Changed in v6.0.1" />
+- **UserFrontend**: The new user interface's sign-in page loads through HAProxy, with its sign-in form <Badge type="tip" text="Changed in v6.0.10" />
 - **FilePermissions**: Directory and log file permissions (expects 0775 or 0770 for directories, which `permissions:fix` sets as 2775, and 0664, 0660, 0644 or 0640 for log files; since v6.0.2 a world-writable directory or log file fails)
 
 **Response Details:**
@@ -299,7 +299,7 @@ On failure the check reports the observed HTTP status, states whether the `X-Ser
 
 ### The `AdminFrontend` and `UserFrontend` checks
 
-<Badge type="tip" text="Changed in v6.0.1" />
+<Badge type="tip" text="Changed in v6.0.1" /> <Badge type="tip" text="Changed in v6.0.10" />
 
 These checks load the admin and user login pages and confirm each page contains its login form. They test the origin server only. They do not test whether the login pages are reachable through your CDN, WAF or load balancer.
 
@@ -312,7 +312,9 @@ How they probe now:
 - The request comes from `127.0.0.1`, which the admin **Authorized IP Addresses** allow-list always permits, so an allow-list does not block the check.
 - The check passes when the page contains the login form, whose action is built from `APP_URL`. On failure it reports `Backend admin login form action is not found` (or the `user` equivalent), or the connection error text.
 
-The check names, the failure messages and the 200/503 behaviour are unchanged.
+Since v6.0.10 the old user area redirects to the new user interface, so `UserFrontend` no longer loads `/app/user/`. It requests the new interface's sign-in page, `/user/login` (or the `UI_CUSTOMER_PREFIX` you set), through HAProxy on port 80 with the host of `APP_URL` as the `Host` header, without following redirects. It passes when the answer is HTTP 200, carries the `X-Server: oempro_ui` header and contains the sign-in form. On failure it reports `The new user interface sign-in page did not load (HTTP <status>)` with the steps to fix it, or the connection error text. `AdminFrontend` is unchanged.
+
+The check names and the 200/503 behaviour are unchanged. The `UserFrontend` failure message changed in v6.0.10.
 
 To monitor whether the login pages are reachable from the internet, point an external uptime monitor at your public login URL, for example `https://example.com/app/admin/`. That monitor sees the CDN, DNS and TLS path that these checks deliberately skip.
 

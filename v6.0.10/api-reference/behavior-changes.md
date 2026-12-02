@@ -22,6 +22,16 @@ Octeth now stores user API keys only as a keyed hash (issue #4304), so `user.api
 
 A `user.update` call authenticated as the user (a user session or a user API key) that sends `Cancel2FA=true` now has to send `CurrentPassword` too (issue #4382). Without it the call answers `ErrorCode 9`, with a wrong one `ErrorCode 10`, and two-factor authentication stays on. The classic Account screen has always asked for the password, so only an integration that turned 2FA off through the API is affected. A call authenticated with the admin API key is not asked for it. The new `user.2fa.enrol`, `user.2fa.verify` and `user.2fa.disable` commands are the owner's own two-factor flow.
 
+### The old user area redirects to the new user interface
+
+Every page of the old user area at `/app/user/` now answers a permanent redirect (HTTP 301) to the new user interface (issue #4380). A page with a direct equivalent, such as a campaign report or a list's subscribers, opens that page. Anything else opens the new interface's landing page. The site root `index.php` redirects to the new interface too. Two paths stay where they are: `/app/user/css`, which the subscriber area and email previews load, and `/app/user/logout/`. Plugin pages under `/app/<plugin>/`, plugin webhooks and plugin metrics endpoints are not redirected.
+
+A sign-in form on another site that posts `Command=Login`, `Username` and `Password` to `/app/user/` keeps working. The post is forwarded (HTTP 307) to the new interface, which signs the person in and opens their landing page. An account with two-factor authentication continues on the new interface's code page, so a `TFACode` field in the form is not read. A `RedirectURL` field is ignored. A failed sign-in opens the new interface's sign-in page with a message. Any other form that posts to `/app/user/` is refused with HTTP 410 and changes nothing.
+
+A plugin page that requires a signed-in user now sends a signed-out visitor to the new interface's sign-in page and back to the plugin page afterwards. Plugin pages open only for the account owner. A team member or a staff member who follows a plugin link sees a message instead.
+
+The `UserFrontend` check of `system.health` now loads the new interface's sign-in page. See the `system.health` reference.
+
 ## Tier 2: shape and value changes
 
 ### `admin.bounce.webhook.get` reveals `BOUNCE_WEBHOOK_SECRET`
@@ -59,6 +69,12 @@ Unchanged: sources with **Return User Data** (the JSON response, including `_Ses
 
 ## Upgrade checklist
 
+- If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
+- Bookmarks and links to `/app/user/...` keep working through the redirect. Update links you control to the new interface's addresses (by default under `/user/`).
+- A link to a failed-import CSV (`/app/user/subscribers/downloadfailed/...`) now opens the lists page. The new interface shows the failed row count on the import, without the CSV.
+- A password reset link sent before the upgrade (`/app/user/passwordreminder/reset/...`) opens the new interface's Forgot password page. Request a new reset email there.
+- If a CDN, WAF or proxy rule allows `/app/user*` but blocks the new interface's prefix, allow the prefix as well, or customers cannot sign in.
+- If a plugin page in your install keeps returning to the dashboard with "The plugin page did not accept your sign-in", the new interface and the legacy application do not share a host name. Serve both from `APP_URL`.
 - If an SSO broker or a monitoring check asserts the redirect target of a Perform Login link, update it to expect `/user/sso/complete`.
 - If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.
 - Copy every user API key your integrations read back from `user.apikey.list` before upgrading: afterwards the list shows only the last four characters. Downgrading after v6.0.10 has run its upgrade: user and sub-admin API keys no longer authenticate and have to be created again on the older version, because their plaintext is gone. Keep the pre-upgrade database backup if you may need to roll back.
