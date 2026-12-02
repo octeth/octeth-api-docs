@@ -32,6 +32,10 @@ A `user.update` call authenticated as the user (a user session or a user API key
 
 Once two-factor authentication is on, Octeth keeps only a one-way hash of the recovery key for user accounts, administrators and team members (issue #4342). The key is still shown once at enrolment, by `admin.2fa.provision`, `member.2fa.enrol` and the `user.update` call that enables 2FA (`MFA_RecoveryCode`), and it still turns 2FA off at `user.login`, `user.switch`, `admin.login` and `member.login`. One value changes: when a user account that turned 2FA off with its recovery key enables 2FA again, `MFA_RecoveryCode` is a new key instead of the previous one, because the previous one can no longer be read. The SMS gateway webhook secret is stored encrypted with `SECRETS_KEYS`. `admin.smsgateway.webhook.get`, `admin.smsgateway.webhook.rotate` and the callback URLs return the same plaintext secret as before.
 
+### `campaign.copy` copies the email attachments
+
+The emails of a copied campaign now carry the source emails' file attachments (issue #4383). The response is unchanged. Before v6.0.10 the copy was sent without them. New in the same change: `attachments.get`, `attachment.upload` and `attachment.get`, and an opt-in `EnforceEditGuard` parameter on `attachment.delete`. Without that parameter `attachment.delete` behaves as before.
+
 ## Upgrade checklist
 
 - If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.

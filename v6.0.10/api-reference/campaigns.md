@@ -147,6 +147,7 @@ Cancelling keeps the campaign's conversion tracking setting (`Options.S2SEnabled
 - Authentication is done by User API Key
 - Required permissions: `Campaign.Create`
 - Legacy endpoint access via `/api.php` is also supported
+- The copy gets its own copy of every email and, since v6.0.10, of each email's file attachments
 :::
 
 **Request Body Parameters:**

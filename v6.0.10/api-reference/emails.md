@@ -1445,6 +1445,217 @@ curl -X POST https://example.com/api.php \
 
 :::
 
+## List Email Attachments
+
+<Badge type="info" text="POST" /> `/api/v1/attachments.get`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- v1 REST alias: `POST /api/v1/attachments.get`. Legacy access via `/api.php` is also supported
+- Lists the file attachments of one email of the account, sorted by file name, with the install's attachment size limit (`MaxFileSize`, in bytes, `0` when no limit is set)
+- Added in v6.0.10
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type    | Required | Description                     |
+|-----------|---------|----------|---------------------------------|
+| Command   | String  | Yes      | API command: `attachments.get`  |
+| SessionID | String  | No       | Session ID obtained from login  |
+| APIKey    | String  | No       | API key for authentication      |
+| EmailID   | Integer | Yes      | ID of an email of the account   |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "attachments.get",
+    "SessionID": "your-session-id",
+    "EmailID": 12345
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Attachments": [
+    {
+      "AttachmentID": 789,
+      "FileName": "price-list.pdf",
+      "FileMimeType": "application/pdf",
+      "FileSize": 184320
+    }
+  ],
+  "MaxFileSize": 2000000
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 2,
+  "ErrorText": "The email was not found."
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing required parameter EmailID
+2: No email with this EmailID in the account
+```
+
+:::
+
+## Upload an Attachment
+
+<Badge type="info" text="POST" /> `/api/v1/attachment.upload`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- v1 REST alias: `POST /api/v1/attachment.upload`. Legacy access via `/api.php` is also supported
+- Adds one file to an email of the account. Every copy of the email is sent with it, test emails included
+- The file is sent base64 encoded in `FileData`. Its decoded size may not exceed `ATTACHMENT_MAX_FILESIZE` (returned as `MaxFileSize`)
+- Programs and scripts are refused (for example `.exe`, `.bat`, `.js`, `.sh`, `.php`), judged on the file name's extension
+- An attachment is delivered content, so the upload is checked like `email.update`: when the account's user group screens content in hold mode, it is refused while a campaign that uses the email is sending (`ErrorCode 22`), and afterwards the campaigns that send the email are screened again or held for approval
+- Not available in demo mode
+- Added in v6.0.10
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type    | Required | Description                                                                 |
+|-----------|---------|----------|-----------------------------------------------------------------------------|
+| Command   | String  | Yes      | API command: `attachment.upload`                                            |
+| SessionID | String  | No       | Session ID obtained from login                                              |
+| APIKey    | String  | No       | API key for authentication                                                  |
+| EmailID   | Integer | Yes      | ID of an email of the account                                               |
+| FileName  | String  | Yes      | File name shown to recipients. Only the base name is kept, at most 250 characters |
+| FileData  | String  | Yes      | The file, base64 encoded                                                    |
+| FileType  | String  | No       | MIME type, for example `application/pdf`. Anything that is not a plain `type/subtype` value is stored as `application/octet-stream` |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "attachment.upload",
+    "SessionID": "your-session-id",
+    "EmailID": 12345,
+    "FileName": "price-list.pdf",
+    "FileType": "application/pdf",
+    "FileData": "JVBERi0xLjQK..."
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Attachment": {
+    "AttachmentID": 790,
+    "FileName": "price-list.pdf",
+    "FileMimeType": "application/pdf",
+    "FileSize": 184320
+  },
+  "MaxFileSize": 2000000
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 6,
+  "ErrorText": "Allowed file size limit exceeded.",
+  "MaxFileSize": 2000000
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing required parameter EmailID
+2: Missing required parameter FileName
+3: Missing required parameter FileData
+4: No email with this EmailID in the account
+5: FileData is not base64 encoded, or is empty
+6: The file is larger than MaxFileSize
+7: The file type is not allowed (programs and scripts)
+8: The file could not be stored
+22: The email cannot be changed now (a campaign that uses it is sending)
+```
+
+:::
+
+## Get an Attachment
+
+<Badge type="info" text="POST" /> `/api/v1/attachment.get`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- v1 REST alias: `POST /api/v1/attachment.get`. Legacy access via `/api.php` is also supported
+- Returns one attachment of the account with its file, base64 encoded in `FileData`
+- An attachment of another account answers exactly like an ID that does not exist
+- Added in v6.0.10
+:::
+
+**Request Body Parameters:**
+
+| Parameter    | Type    | Required | Description                      |
+|--------------|---------|----------|----------------------------------|
+| Command      | String  | Yes      | API command: `attachment.get`    |
+| SessionID    | String  | No       | Session ID obtained from login   |
+| APIKey       | String  | No       | API key for authentication       |
+| AttachmentID | Integer | Yes      | ID of an attachment of the account |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "attachment.get",
+    "SessionID": "your-session-id",
+    "AttachmentID": 790
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Attachment": {
+    "AttachmentID": 790,
+    "EmailID": 12345,
+    "FileName": "price-list.pdf",
+    "FileMimeType": "application/pdf",
+    "FileSize": 184320,
+    "FileData": "JVBERi0xLjQK..."
+  }
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 2,
+  "ErrorText": "The attachment was not found."
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing required parameter AttachmentID
+2: No attachment with this AttachmentID in the account, or its file is missing
+```
+
+:::
+
 ## Delete Attachment
 
 <Badge type="info" text="POST" /> `/api.php`
@@ -1452,16 +1663,19 @@ curl -X POST https://example.com/api.php \
 ::: tip API Usage Notes
 - Authentication required: User API Key
 - Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
+- Without `EnforceEditGuard` the command answers `Success: true` even when the ID is not an attachment of the account, and deletes nothing in that case
+- `EnforceEditGuard=true` (added in v6.0.10) checks the change like `email.update`: an ID that is not an attachment of the account answers `ErrorCode 2`, and when the account's user group screens content in hold mode, removing a file from an email that a sending campaign uses answers `ErrorCode 22`. Afterwards the campaigns that send the email are screened again or held for approval
 :::
 
 **Request Body Parameters:**
 
-| Parameter    | Type    | Required | Description                           |
-|--------------|---------|----------|---------------------------------------|
-| Command      | String  | Yes      | API command: `attachment.delete`      |
-| SessionID    | String  | No       | Session ID obtained from login        |
-| APIKey       | String  | No       | API key for authentication            |
-| AttachmentID | Integer | Yes      | Attachment ID to delete               |
+| Parameter        | Type    | Required | Description                                                    |
+|------------------|---------|----------|----------------------------------------------------------------|
+| Command          | String  | Yes      | API command: `attachment.delete`                               |
+| SessionID        | String  | No       | Session ID obtained from login                                 |
+| APIKey           | String  | No       | API key for authentication                                     |
+| AttachmentID     | Integer | Yes      | Attachment ID to delete                                        |
+| EnforceEditGuard | Boolean | No       | `true` to check the change like `email.update` (default off)   |
 
 ::: code-group
 
@@ -1471,7 +1685,8 @@ curl -X POST https://example.com/api.php \
   -d '{
     "Command": "attachment.delete",
     "SessionID": "your-session-id",
-    "AttachmentID": 789
+    "AttachmentID": 789,
+    "EnforceEditGuard": true
   }'
 ```
 
@@ -1486,13 +1701,17 @@ curl -X POST https://example.com/api.php \
 ```json [Error Response]
 {
   "Success": false,
-  "ErrorCode": [1]
+  "ErrorCode": 22,
+  "ErrorText": "This email cannot be changed while a campaign that uses it is sending (CampaignID 42). Pause the campaign or wait until it is sent."
 }
 ```
 
 ```txt [Error Codes]
 0: Success
 1: Missing required parameter AttachmentID
+2: EnforceEditGuard only: no attachment with this AttachmentID in the account
+3: EnforceEditGuard only: the attachment could not be deleted
+22: EnforceEditGuard only: the email cannot be changed now (a campaign that uses it is sending)
 ```
 
 :::
