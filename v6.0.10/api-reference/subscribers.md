@@ -902,7 +902,7 @@ curl -X POST https://example.com/api.php \
 | ListID    | Integer| Yes      | ID of the subscriber list             |
 | RulesJSON | Array  | Yes      | JSON rules for filtering subscribers  |
 | RulesOperator | String | Yes   | Rules operator: and, or               |
-| ExportFormat | String | Yes   | Export format: csv, json              |
+| ExportFormat | String | Yes   | Export format: `csv`, `tab` (tab-separated), `xml` or `json`. <Badge type="tip" text="New in v6.0.10" /> `tab` and `xml` are accepted |
 | FieldsToExport | Array | Yes  | Array of field names to export        |
 | Target    | String | No       | What to export: Active, Suppressed, Unsubscribed, Soft bounced, Hard bounced, a segment ID, or empty. See "Choosing what to export" below |
 
@@ -956,7 +956,7 @@ curl -X POST https://example.com/api/v1/subscribers.export \
 6: Invalid ListID parameter
 7: Invalid RulesJSON syntax
 8: RulesOperator must be either "and" or "or"
-9: ExportFormat must be either "csv" or "json"
+9: ExportFormat must be one of "csv", "json", "xml" or "tab"
 10: List not found
 11: Target must be valid status or segment ID
 12: Segment not found
@@ -984,7 +984,7 @@ curl -X POST https://example.com/api/v1/subscribers.export \
 | APIKey    | String | No       | API key for authentication            |
 | ListID    | Integer| Yes      | ID of the subscriber list             |
 | ExportID  | Integer| No       | ID of the export job (omit to list all export jobs) |
-| Download  | Boolean| No       | Download the export file (only when ExportID provided and status is Completed) |
+| Download  | Boolean| No       | Download the export file (only when ExportID provided and status is Completed). <Badge type="warning" text="Changed in v6.0.10" /> A `json` export is served as `application/json` with a `.json` file name; before, it was labelled as CSV |
 
 ::: code-group
 
@@ -1037,6 +1037,132 @@ curl -X GET "https://example.com/api/v1/subscribers.export?Command=subscribers.e
 
 ::: warning Export file retention
 Completed export result files are removed automatically after `EXPORT_FILE_RETENTION_DAYS` (default 30 days) by the export cleanup cron. When a `Download` is requested for a `Completed` export whose file has already been cleaned up, this endpoint responds with **HTTP 410 Gone** and error `Code 7`. The export job record itself is preserved, so listing export jobs still returns the (now file-less) row. Re-submit the export to obtain a fresh file.
+:::
+
+::: tip Listing export jobs
+<Badge type="tip" text="New in v6.0.10" /> When `ExportID` is omitted, each row of `ExportJobs` also carries `DownloadSize`: the size of the result file in bytes when the job is `Completed` and its file still exists, otherwise `false`. A `Completed` row with `DownloadSize: false` is an export whose file the retention cleanup removed. Rows include exports queued from the legacy export screen, whose `ExportOptions` carry `ExportListID` instead of `ListID`. A renamed job carries its name in `ExportOptions.ProcessName`.
+:::
+
+## Rename Export Job
+
+<Badge type="info" text="PATCH" /> `/api/v1/subscribers.export` <Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `Subscribers.Import`
+- Rate limit: 100 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Renames one of your subscriber export jobs. The name is stored in the job's `ExportOptions.ProcessName` and is returned by `subscribers.export.get`. Export jobs of other accounts are never found.
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description                           |
+|-----------|--------|----------|---------------------------------------|
+| Command   | String | Yes      | API command: `subscribers.export.update` |
+| SessionID | String | No       | Session ID obtained from login        |
+| APIKey    | String | No       | API key for authentication            |
+| ExportID  | Integer| Yes      | ID of the export job                  |
+| Name      | String | Yes      | New name, 1 to 255 characters after trimming |
+
+::: code-group
+
+```bash [Example Request]
+curl -X PATCH https://example.com/api/v1/subscribers.export \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "subscribers.export.update",
+    "SessionID": "your-session-id",
+    "ExportID": 456,
+    "Name": "Q4 CRM sync"
+  }'
+```
+
+```json [Success Response]
+{
+  "ExportID": 456,
+  "Name": "Q4 CRM sync"
+}
+```
+
+```json [Error Response]
+{
+  "Errors": [
+    {
+      "Code": 5,
+      "Message": "Export job not found"
+    }
+  ]
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing ExportID parameter
+2: Missing Name parameter
+3: Invalid ExportID parameter
+4: Name must be 255 characters or fewer
+5: Export job not found (HTTP 404)
+6: The export job could not be renamed (HTTP 500)
+```
+
+:::
+
+## Delete Export Job
+
+<Badge type="info" text="DELETE" /> `/api/v1/subscribers.export` <Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `Subscribers.Import`
+- Rate limit: 100 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Deletes one of your finished subscriber export jobs and its result file. Only a job whose status is `Completed` or `Failed` can be deleted. A job that is still pending or running is refused with HTTP 409. Export jobs of other accounts are never found. Send the parameters in the query string: a `DELETE` request to `/api/v1/subscribers.export` reads no request body.
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description                           |
+|-----------|--------|----------|---------------------------------------|
+| Command   | String | Yes      | API command: `subscribers.export.delete` |
+| SessionID | String | No       | Session ID obtained from login        |
+| APIKey    | String | No       | API key for authentication            |
+| ExportID  | Integer| Yes      | ID of the export job                  |
+
+::: code-group
+
+```bash [Example Request]
+curl -X DELETE "https://example.com/api/v1/subscribers.export?SessionID=your-session-id&ExportID=456"
+```
+
+```json [Success Response]
+{
+  "ExportID": 456
+}
+```
+
+```json [Error Response]
+{
+  "Errors": [
+    {
+      "Code": 4,
+      "Message": "The export job is still running and cannot be deleted"
+    }
+  ]
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing ExportID parameter
+2: Invalid ExportID parameter
+3: Export job not found (HTTP 404)
+4: The export job is still running and cannot be deleted (HTTP 409)
+5: The export job could not be deleted (HTTP 500)
+```
+
 :::
 
 ## Import Subscribers (Modern Single-Step)

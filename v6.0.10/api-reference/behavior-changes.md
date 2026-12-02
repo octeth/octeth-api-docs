@@ -40,6 +40,10 @@ The emails of a copied campaign now carry the source emails' file attachments (i
 
 The new `admin.users.passwordreset.force` (issue #4397) flags user accounts after a breach. A flagged account's `user.login` with the right password answers `ErrorCode` `[3]` and `ErrorText` `["Password reset required"]` until a new password is chosen through `user.passwordremind` and `user.passwordreset`, which keep working for a flagged account even when user password reset is turned off. The same refusal applies to commands authenticated with `Username` and `Password` and to SSO password sign-ins. `user.passwordreset` gains `ErrorCode 5` when a flagged account sends its current password as `NewPassword`. Unflagged accounts are unchanged, and `APIKey` logins are not affected.
 
+### `subscribers.export.get` serves a JSON export as JSON
+
+A `Download` of a job exported with `ExportFormat=json` is now served as `application/json` with a `.json` file name (issue #4385). Before v6.0.10 it was labelled `text/csv` with a `.csv` name, although the body was JSON. The body is unchanged. In the same change, list rows gain `DownloadSize`, `subscribers.export.post` accepts `ExportFormat` `xml` and `tab` (error 9's message now names all four formats), and the new `subscribers.export.update` and `subscribers.export.delete` rename and delete export jobs.
+
 ## Upgrade checklist
 
 - If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.
