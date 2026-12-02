@@ -1104,6 +1104,10 @@ With `SignInMethod`, `user.switch` signs the account owner in after an external 
 An SSO source with **Perform Login** no longer opens a session on the legacy user area. `/app/sso` verifies the broker's token as before, then redirects the browser to `/user/sso/complete?token=...` with a one-time token valid for 60 seconds. The new interface redeems it with `user.switch`, `SignInMethod` `sso` and `SSOToken`, and signs the account owner in. A session already open in that browser is replaced. The source's sign-in count and the `user.login` operator webhook event (method `sso`) are recorded once, when the token is redeemed. Sources that use **Return User Data**, or neither option, are unchanged.
 :::
 
+::: tip New in v6.0.10 (#4431): forced password reset applies to Google and SSO sign-ins
+With `SignInMethod` `google` or `sso`, an account flagged by `admin.users.passwordreset.force` is refused with `ErrorCode 11` and `ErrorText` "Password reset required", the same text `user.login` gives, and no session is created until the owner chooses a new password through `user.passwordremind` and `user.passwordreset`. Staff impersonation (no `SignInMethod`) still reaches a flagged account.
+:::
+
 ::: code-group
 
 ```bash [Example Request]
@@ -1156,6 +1160,14 @@ curl -X POST https://example.com/api.php \
   }'
 ```
 
+```json [Password Reset Required Response]
+{
+  "Success": false,
+  "ErrorCode": 11,
+  "ErrorText": "Password reset required"
+}
+```
+
 ```json [Invalid Token Response]
 {
   "Success": false,
@@ -1176,6 +1188,7 @@ curl -X POST https://example.com/api.php \
 8: SignInMethod only: the visitor's IP address is not on the user-area allow-list (v6.0.7)
 9: SignInMethod sent with a credential other than the master admin API key (v6.0.7)
 10: SignInMethod sso only: the SSOToken is missing, malformed, unknown, expired or already used. No session is created (v6.0.10)
+11: SignInMethod only: staff forced a password reset on the account (admin.users.passwordreset.force), with ErrorText "Password reset required". No session is created until the owner chooses a new password (v6.0.10)
 429: SignInMethod only: too many failed attempts for this account, see RetryAfterSeconds (v6.0.7)
 5003: User is outside the user groups this admin account may access
 ```
