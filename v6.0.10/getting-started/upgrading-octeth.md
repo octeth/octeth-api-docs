@@ -299,6 +299,22 @@ The backup directory location is displayed in the rollback output. Your database
 
 ## Notes for This Release
 
+### Accounts in five time zones move to their real zone
+
+Accounts and campaigns set to `(GMT-03:00) Greenland`, `(GMT) Edinburgh`, `(GMT+01:00) Bern`, `(GMT+06:30) Rangoon` or `(GMT+02:00) Kyev` now follow `America/Nuuk`, `Europe/London`, `Europe/Zurich`, `Asia/Yangon` and `Europe/Kyiv`, including daylight saving time. Recurring campaigns for these accounts start again on their next scheduled time, and a send time can move by up to an hour where the old resolution ignored daylight saving time. Journey time windows of Kyev accounts move back one hour in winter.
+
+**Check before upgrading:** a scheduled (one-time) campaign in one of the first four zones never started, and it stays `Ready`. Its send time has passed, so it sends on the first campaign check after the upgrade, however old it is. Find these campaigns first, and pause or delete the ones that should no longer go out:
+
+```sql
+SELECT c.CampaignID, c.CampaignName, c.RelOwnerUserID, c.SendDate, c.SendTime, c.SendTimeZone
+FROM oempro_campaigns c
+JOIN oempro_users u ON u.UserID = c.RelOwnerUserID
+WHERE c.CampaignStatus = 'Ready' AND c.ScheduleType = 'Future'
+  AND (c.SendTimeZone IN ('(GMT-03:00) Greenland', '(GMT) Edinburgh', '(GMT+01:00) Bern', '(GMT+06:30) Rangoon')
+       OR ((c.SendTimeZone = '' OR c.SendTimeZone IS NULL)
+           AND u.TimeZone IN ('(GMT-03:00) Greenland', '(GMT) Edinburgh', '(GMT+01:00) Bern', '(GMT+06:30) Rangoon')));
+```
+
 ### Release packages are signed
 
 Every release zip, starting with v6.0.9, carries a signature, and upgrades from v6.0.9 to later versions check it before they use the package. The upgrade to v6.0.9 itself runs on your current version, which cannot check signatures yet, so compare the zip's SHA-256 with the changelog first (see [Verify the Download](#verify-the-download)).
