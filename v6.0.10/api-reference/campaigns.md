@@ -1799,6 +1799,173 @@ curl -X GET "https://example.com/api/v1/campaigns.export?Command=campaigns.expor
 
 :::
 
+## Export Campaign Recipient Activity
+
+<Badge type="info" text="POST" /> `/api/v1/campaign.activity.export`
+
+Enqueues a background job that exports the subscribers behind one campaign activity (openers, clickers, forwarders, browser viewers, unsubscribers or bounced recipients) to a CSV file. The file holds one row per subscriber per list, with the activity count, the first and last activity date, the activity's own detail column, the subscriber's status fields and every custom field of the campaign's lists. Returns a `JobID` to poll with [Get Campaign Recipient Activity Export Status](#get-campaign-recipient-activity-export-status).
+
+::: tip API Usage Notes
+- Authentication is done by User API Key
+- Required permissions: `Campaigns.Get`
+- Rate limit: 30 requests per 60 seconds
+- The campaign must belong to the authenticated user
+- Seed (test) recipients and lists deleted since the send are not included
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `campaign.activity.export.post` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+| CampaignID | Integer | Yes | The campaign to export |
+| Activity | String | Yes | Which recipients to export. Possible values: `open`, `click`, `forward`, `browserview`, `unsubscription`, `bounce` |
+| IncludeAutomated | Boolean | No | `open` and `click` only. Include opens and clicks flagged as automated (bots, privacy proxies). Defaults to `false`, matching the campaign report's recipient lists |
+| VariationEmailID | Integer | No | A/B campaigns only. Limit the export to recipients of one variation (the variation's EmailID) |
+| ExportFormat | String | No | Output format. Possible values: `csv`. Defaults to `csv` |
+
+**CSV columns:**
+
+| Column | Description |
+|---|---|
+| Email Address | Subscriber email address |
+| List ID, List Name | The list the subscriber received the campaign through |
+| Variation Email ID | A/B campaigns only. The variation the subscriber received |
+| Activity Count | Number of recorded events for this subscriber on this list |
+| First Activity Date, Last Activity Date | Earliest and latest event |
+| Bounce Type | `bounce` only. `Hard` when any bounce was hard, otherwise `Soft` |
+| Links Clicked | `click` only. Distinct links clicked, separated by ` \| ` |
+| Unsubscription Channel | `unsubscription` only. Channels recorded, separated by ` \| ` |
+| Subscriber ID, Subscription Status, Subscriber Bounce Status, Subscription Date, Subscription IP, Unsubscription Date, Opt-In Date | Current subscriber record |
+| Custom fields | One column per custom field of the exported lists, global fields included. A field that does not belong to a row's list is empty |
+
+Rows are ordered by the last activity date, newest first.
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/campaign.activity.export \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "campaign.activity.export.post",
+    "SessionID": "your-session-id",
+    "CampaignID": 7719,
+    "Activity": "click",
+    "IncludeAutomated": false
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "JobID": 9301,
+  "ExportID": 9301,
+  "CampaignID": 7719,
+  "Activity": "click"
+}
+```
+
+```json [Error Response]
+{
+  "Errors": [
+    { "Code": 6, "Message": "Campaign not found" }
+  ]
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing CampaignID parameter
+2: Missing Activity parameter
+3: CampaignID must be a positive integer
+4: Invalid Activity
+5: Invalid ExportFormat (only "csv" is supported)
+6: Campaign not found
+7: VariationEmailID must be a positive integer
+8: VariationEmailID is not an A/B variation of this campaign
+9: The export job could not be queued
+```
+
+:::
+
+## Get Campaign Recipient Activity Export Status
+
+<Badge type="info" text="GET" /> `/api/v1/campaign.activity.export`
+
+Polls the status of a job created by [Export Campaign Recipient Activity](#export-campaign-recipient-activity), or streams the produced file. When `Download=1` and the job is finished, the endpoint streams the CSV with `Content-Type: text/csv` and `Content-Disposition: attachment` headers instead of returning JSON.
+
+::: tip API Usage Notes
+- Authentication is done by User API Key
+- Required permissions: `Campaigns.Get`
+- Rate limit: 100 requests per 60 seconds
+- A job can only be read by its owner, and only as a recipient activity export (another export type's ID returns "not found")
+- Finished files are kept for 7 days (`ExpiresAt`)
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `campaign.activity.export.get` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+| JobID | Integer | Yes | The job ID returned by `campaign.activity.export.post` (alias: `ExportID`) |
+| Download | Boolean | No | When `1` and `Status=Finished`, streams the CSV file |
+
+::: code-group
+
+```bash [Example Request]
+# Poll status
+curl -X GET "https://example.com/api/v1/campaign.activity.export?Command=campaign.activity.export.get&SessionID=your-session-id&JobID=9301"
+
+# Download the finished file
+curl -X GET "https://example.com/api/v1/campaign.activity.export?Command=campaign.activity.export.get&SessionID=your-session-id&JobID=9301&Download=1" -o clickers.csv
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "JobID": 9301,
+  "CampaignID": 7719,
+  "Activity": "click",
+  "Status": "Finished",
+  "Progress": 100,
+  "RowCount": 1250,
+  "DownloadURL": "api.php?Command=campaign.activity.export.get&jobid=9301&download=1",
+  "DownloadSize": 184320,
+  "ExpiresAt": "2026-12-09 10:12:44"
+}
+```
+
+```json [Error Response]
+{
+  "Errors": [
+    { "Code": 5, "Message": "Export job is not completed yet" }
+  ]
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing JobID parameter
+2: Invalid JobID parameter
+3: Export job not found (wrong owner or never existed)
+4: Export job not found (job exists but is not a recipient activity export)
+5: Download requested but the job is not finished yet
+```
+
+:::
+
+`Status` is one of `Queued`, `Working`, `Finished` or `Failed`.
+
 ## Get Campaign Link Clicks
 
 <Badge type="info" text="GET" /> `/api/v1/campaign.linkclicks.get`
