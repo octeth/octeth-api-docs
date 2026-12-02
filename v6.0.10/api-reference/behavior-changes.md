@@ -44,8 +44,22 @@ The new `admin.users.passwordreset.force` (issue #4397) flags user accounts afte
 
 A `Download` of a job exported with `ExportFormat=json` is now served as `application/json` with a `.json` file name (issue #4385). Before v6.0.10 it was labelled `text/csv` with a `.csv` name, although the body was JSON. The body is unchanged. In the same change, list rows gain `DownloadSize`, `subscribers.export.post` accepts `ExportFormat` `xml` and `tab` (error 9's message now names all four formats), and the new `subscribers.export.update` and `subscribers.export.delete` rename and delete export jobs.
 
+### SSO sources with Perform Login sign people in to the new interface
+
+An SSO sign-in link of a source with **Perform Login** now lands the person in the new interface at `/user/` instead of the legacy user area at `/app/user/overview/` (issue #4380). `/app/sso` keeps its address, its parameters and all of its checks: the broker token is decrypted, its time and single use are checked, and the account is found or created exactly as before. What changes is the last step. `/app/sso` no longer opens a legacy user-area session in the browser. It answers with a 302 to `<your app URL>/user/sso/complete?token=...` (the `/user` part follows `UI_CUSTOMER_PREFIX`), and the new interface redeems that one-time token, valid for 60 seconds, through `user.switch` with the new `SignInMethod` value `sso`. A session already open in that browser, for any account, is replaced.
+
+Visible effects for an integration:
+
+- A broker that followed the redirect and expected to land on `/app/user/overview/` lands on the interface's start page. A broker or test that read the legacy `PHPSESSID` cookie set by that response gets no legacy session.
+- The source's **Sign-ins** count and the `user.login` operator webhook event (`method` `sso`) are recorded when the interface redeems the token, once. A link opened in a browser that never reaches the interface counts as a successful token but not as a sign-in.
+- The IP allow-list and the login limiter of the user area now apply to an SSO sign-in with Perform Login, as they do to every other sign-in. A refused sign-in lands on the interface's sign-in page with a message.
+- The account audit log records the sign-in as an owner sign-in (`user.signin.sso`).
+
+Unchanged: sources with **Return User Data** (the JSON response, including `_SessionID`), sources with neither option (`{"error":false,"message":"Signed in"}`), every error response of `/app/sso`, and `user.switch` calls without `SignInMethod` `sso`.
+
 ## Upgrade checklist
 
+- If an SSO broker or a monitoring check asserts the redirect target of a Perform Login link, update it to expect `/user/sso/complete`.
 - If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.
 - Copy every user API key your integrations read back from `user.apikey.list` before upgrading: afterwards the list shows only the last four characters. Downgrading after v6.0.10 has run its upgrade: user and sub-admin API keys no longer authenticate and have to be created again on the older version, because their plaintext is gone. Keep the pre-upgrade database backup if you may need to roll back.
 - If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotate it once after upgrading to separate the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
