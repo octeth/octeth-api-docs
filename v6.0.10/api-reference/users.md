@@ -179,6 +179,14 @@ Repeated failed sign-ins are refused. After `LOGIN_THROTTLE_MAX_FAILURES_PER_IDE
 The check runs before the credentials are looked up, so the answer is identical for an unknown username, and a correct password is refused too until the lock expires. A wrong `TFACode` or `TFARecoveryCode` counts as a failure. A successful login clears the count for that username. A login with `APIKey` is not counted or refused. The settings are under **Login Brute-Force Protection** in [Octeth Configuration](/v6.0.10/getting-started/octeth-configuration#main-configuration-file-oempro-env).
 :::
 
+::: warning Behavior change (v6.0.10, #4397)
+A sign-in with the right password to an account whose password reset staff forced (`admin.users.passwordreset.force`) is refused, and no session is created:
+
+`{"Success":false,"ErrorCode":[3],"ErrorText":["Password reset required"]}`
+
+The code is the invalid-login one, so existing clients treat it as a failed sign-in. The user chooses a new password through `user.passwordremind` and `user.passwordreset`, which clears the flag. A login with `APIKey` is not affected. The same refusal applies to any command authenticated with `Username` and `Password` parameters, and to an SSO sign-in that carries a username and password.
+:::
+
 ::: code-group
 
 ```bash [Example Request]
@@ -222,6 +230,7 @@ curl -X POST https://example.com/api.php \
 2: Missing Password parameter
 3: Invalid login information
 3: Access from this IP address is not allowed (user-area IP restriction, see above)
+3: Password reset required (staff forced a password reset, see above)
 6: Invalid 2FA code or recovery code
 429: Too many failed attempts, try again after RetryAfterSeconds (HTTP 429, see above)
 ```
@@ -1167,7 +1176,7 @@ curl -X POST https://example.com/api.php \
 | EmailAddress | String | Yes | User's email address |
 | CustomResetLink | String | No | Base64 encoded custom reset link template |
 | ReturnParams | Boolean | No | Set to true to return reset token and link |
-| EnforceResetSetting | Boolean | No | Set to `true` to apply the admin preference "Let users reset a forgotten password". When that preference is off, the request is refused with `ErrorCode 4` and nothing is sent. Without this parameter the preference is not checked. |
+| EnforceResetSetting | Boolean | No | Set to `true` to apply the admin preference "Let users reset a forgotten password". When that preference is off, the request is refused with `ErrorCode 4` and nothing is sent, except for an account whose password reset staff forced (`admin.users.passwordreset.force`), which still gets its reset link. Without this parameter the preference is not checked. |
 | AdminAPIKey | String | No | Admin API key for custom email settings |
 | ResetEmailSubject | String | No | Custom email subject (requires AdminAPIKey) |
 | ResetEmailContent | String | No | Custom email content (requires AdminAPIKey) |
@@ -1241,7 +1250,7 @@ curl -X POST https://example.com/api.php \
 | NewPassword | String | No | Custom new password (requires AdminAPIKey) |
 | DontSendNewPasswordEmail | String | No | Set to 'true' to skip email (requires AdminAPIKey) |
 | ShowPassword | Boolean | No | Set to true to include password in email |
-| EnforceResetSetting | Boolean | No | Set to `true` to apply the admin preference "Let users reset a forgotten password". When that preference is off, the request is refused with `ErrorCode 4` before the token is checked, and the password is not changed. Without this parameter the preference is not checked (v6.0.2, #3605). |
+| EnforceResetSetting | Boolean | No | Set to `true` to apply the admin preference "Let users reset a forgotten password". When that preference is off, the request is refused with `ErrorCode 4` before the token is checked, and the password is not changed. A token of an account whose password reset staff forced (`admin.users.passwordreset.force`) is still accepted (v6.0.10). Without this parameter the preference is not checked (v6.0.2, #3605). |
 
 ::: code-group
 
@@ -1275,6 +1284,7 @@ curl -X POST https://example.com/api.php \
 1: Missing UserID parameter
 2: Invalid reset token or user not found
 4: Password reset is disabled for user accounts (only with EnforceResetSetting=true)
+5: The new password must be different from the current one (only for an account whose password reset staff forced, when NewPassword matches the current password; the token is not spent)
 ```
 
 :::

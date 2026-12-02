@@ -4342,6 +4342,80 @@ NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
 
 :::
 
+## Force a Password Reset
+
+<Badge type="info" text="POST" /> `/api/v1/admin.users.passwordreset.force`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication is done by Admin API Key or admin SessionID
+- Required privilege: `Security`, checked even when `ADMIN_API_ENFORCE_PRIVILEGES` is off
+- Rate limit: 10 requests per 300 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Requires a new password from every user account in the chosen scope, for use after a breach. For each account it signs the account out everywhere (every legacy and new interface session ends on its next request), revokes its remembered sign-ins, records an entry in the account's audit log and makes its next sign-in ask for a new password. A flagged account's sign-in with its old password is refused with `ErrorText` `Password reset required` (see `user.login`), and the user chooses a new password through Forgot password, which works for a flagged account even when "Let users reset a forgotten password" is off. A new password clears the flag.
+
+Nothing is emailed, and API keys keep working. Team members are not affected by the flag. Accounts are processed in batches of 500, so a run over every account of a large install takes a while. Running it again is safe. Send `CountOnly` first to show how many accounts a run affects. A sub-admin limited to some user groups reaches only accounts in them. Disabled in demo mode.
+
+**Request Body Parameters:**
+
+| Parameter   | Type   | Required | Description |
+|-------------|--------|----------|-------------|
+| Command     | String | Yes      | API command: `admin.users.passwordreset.force` |
+| SessionID   | String | No       | Session ID obtained from `admin.login` |
+| AdminAPIKey | String | No       | Admin API key (master or per-sub-admin) |
+| Scope       | String | Yes      | `all`, `usergroup` or `users` |
+| UserGroupID | Integer | No      | The user group, required when `Scope` is `usergroup` |
+| UserIDs     | String | No       | Comma separated user IDs (at most 1,000), required when `Scope` is `users` |
+| CountOnly   | Boolean | No      | `true` returns `Count` and changes nothing |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/admin.users.passwordreset.force \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "admin.users.passwordreset.force",
+    "AdminAPIKey": "your-admin-api-key",
+    "Scope": "usergroup",
+    "UserGroupID": 3
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Count": 120
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 5,
+  "ErrorText": "The reset stopped part way. Run it again to finish",
+  "Count": 500
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Scope is missing or not all, usergroup or users
+2: UserGroupID is missing or names no user group
+3: UserIDs is missing, malformed, lists more than 1,000 IDs or names an account that does not exist
+4: The database upgrade that adds this feature has not run
+5: A batch failed. Count holds the accounts already flagged, and running again is safe
+5003: The user group or an account is outside the user groups this admin account may access
+99999: The administrator does not hold the Security privilege
+NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
+```
+
+:::
+
 ## Admin Security Log
 
 <Badge type="info" text="GET" /> `/api/v1/admin.securitylog.get`

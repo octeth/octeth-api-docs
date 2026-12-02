@@ -36,6 +36,10 @@ Once two-factor authentication is on, Octeth keeps only a one-way hash of the re
 
 The emails of a copied campaign now carry the source emails' file attachments (issue #4383). The response is unchanged. Before v6.0.10 the copy was sent without them. New in the same change: `attachments.get`, `attachment.upload` and `attachment.get`, and an opt-in `EnforceEditGuard` parameter on `attachment.delete`. Without that parameter `attachment.delete` behaves as before.
 
+### `user.login` refuses an account whose password reset staff forced
+
+The new `admin.users.passwordreset.force` (issue #4397) flags user accounts after a breach. A flagged account's `user.login` with the right password answers `ErrorCode` `[3]` and `ErrorText` `["Password reset required"]` until a new password is chosen through `user.passwordremind` and `user.passwordreset`, which keep working for a flagged account even when user password reset is turned off. The same refusal applies to commands authenticated with `Username` and `Password` and to SSO password sign-ins. `user.passwordreset` gains `ErrorCode 5` when a flagged account sends its current password as `NewPassword`. Unflagged accounts are unchanged, and `APIKey` logins are not affected.
+
 ## Upgrade checklist
 
 - If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.
