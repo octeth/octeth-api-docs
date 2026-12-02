@@ -124,3 +124,37 @@ Each family is only written when its query succeeds. If a query fails the gauge 
 | `octeth_bounce_webhook_rejected_total{reason}` | Counter | Bounce POSTs to `/system/bounce_webhook` refused with HTTP 401 while `BOUNCE_WEBHOOK_AUTH_ENABLED` is on. `reason` is `missing` (no `X-Octeth-Signature` header), `mismatch` (wrong value) or `unconfigured` (no secret set) |
 
 Any increase means a bounce sender's bounces are being dropped, so hard bounces are not suppressed. Alert on `increase(octeth_bounce_webhook_rejected_total[15m]) > 0`. The `BounceWebhookAuth` row of `./cli/octeth.sh health:check` reports the same refusals over the last hour.
+
+## Access Logs <Badge type="tip" text="New in v6.0.10" />
+
+Every access log Octeth ships now records the visitor's address, not the address of the proxy in front of the application.
+
+**Apache.** Each application container writes its own access log:
+
+| Container | Log file | Serves |
+|---|---|---|
+| `oempro_app` | `/var/log/apache2/access.log` | the classic user and admin areas, the API, tracking and public pages |
+| `oempro_ui` | `/var/log/apache2/ui-access.log` | the new user interface |
+| `oempro_system` | `/var/log/apache2/system-access.log` | `/system/` routes such as the bounce webhook |
+
+The lines use Apache's standard combined format with two fields added at the end:
+
+```
+192.168.99.100 - - [02/Dec/2026:06:18:36 +0000] "GET /app/user/ HTTP/1.1" 200 233 "-" "Mozilla/5.0 ..." 203.0.113.9 "203.0.113.9, 192.168.99.104"
+```
+
+- The first field is always HAProxy (`192.168.99.100`), because every request reaches Apache through it.
+- The second-to-last field is the visitor's address as Octeth resolved it, with the same trusted-proxy rules it uses everywhere else (`TRUSTED_PROXIES`, `TRUST_CLOUDFLARE_CONNECTING_IP`). A visitor cannot change it by sending its own `X-Forwarded-For` header. It is `-` for a request that never reached the application, such as a static image.
+- The last field is the raw `X-Forwarded-For` header as received. Part of it can be supplied by the visitor, so do not rely on it alone.
+
+**HAProxy.** HAProxy now writes an access log to the container's output. Read it with:
+
+```bash
+docker logs oempro_haproxy
+```
+
+For web traffic the first field of each line is the visitor's address, resolved with the same `TRUSTED_PROXIES` and `TRUST_CLOUDFLARE_CONNECTING_IP` rules as the application (HAProxy applies only IPv4 entries of `TRUSTED_PROXIES` and `INTERNAL_PROXY_NETWORKS`), followed by the connecting address and port, HAProxy's standard timing and status fields, the raw `X-Forwarded-For` header and the request line. HTTPS connections also log a TCP line whose first field is the connecting address. Docker keeps three files of 10 MB for this container, so on a busy install the HAProxy log covers a short window. Use the Apache logs for anything you need to keep.
+
+::: warning Log parsers
+If you feed the Apache access logs into a parser that expects the plain combined format with nothing after the user agent, update it for the two added fields before upgrading.
+:::
