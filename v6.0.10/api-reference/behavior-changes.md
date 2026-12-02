@@ -71,6 +71,10 @@ Unchanged: sources with **Return User Data** (the JSON response, including `_Ses
 
 `INTERNAL_PROXY_NETWORKS` now lists the bundled proxies by address instead of the `192.168.99.0/24` compose network (issue #4418), and the upgrade rewrites the old value. A request that reaches Octeth through Docker's userland proxy (IPv6 to an IPv4-only compose network, rootless Docker, a daemon without iptables, or a request from the server itself) now resolves to `192.168.99.1` instead of whatever `X-Forwarded-For` it sent. That address is what the admin and user IP allow-lists, login history, rate limits, `SubscriptionIP`, `OptInIP` and `UnsubscriptionIP` see for those requests. A request through HAProxy, Caddy or the new user interface still resolves to the visitor. An integration that calls Octeth from the server itself with an `X-Forwarded-For` header naming another address no longer has that address used. See `INTERNAL_PROXY_NETWORKS` on [the configuration page](../getting-started/octeth-configuration) for keeping real IPv6 addresses.
 
+### Template conditions accept only merge tags, values and operators
+
+A <code v-pre>{{ if }}</code>, <code v-pre>{{ elseif }}</code> or <code v-pre>{{ unless }}</code> condition in an email, SMS, journey webhook or header can now hold only merge tags, quoted values, numbers, `true`, `false`, `null`, parentheses and operators (issue #4417). A condition with anything else is treated like a condition with a syntax error: the content is sent with its merge tags unparsed. Text outside the tags is always sent as written. Comparisons between a merge tag and a number now give the same result on every PHP version Octeth runs, so a condition such as <code v-pre>{{ if Subscriber:Points == 0 }}</code> with an empty field takes the first branch, as it always has on the PHP 5.6 workers.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
