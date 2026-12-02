@@ -67,6 +67,10 @@ Visible effects for an integration:
 
 Unchanged: sources with **Return User Data** (the JSON response, including `_SessionID`), sources with neither option (`{"error":false,"message":"Signed in"}`), every error response of `/app/sso`, and `user.switch` calls without `SignInMethod` `sso`.
 
+### Client addresses behind Docker's userland proxy resolve to the gateway
+
+`INTERNAL_PROXY_NETWORKS` now lists the bundled proxies by address instead of the `192.168.99.0/24` compose network (issue #4418), and the upgrade rewrites the old value. A request that reaches Octeth through Docker's userland proxy (IPv6 to an IPv4-only compose network, rootless Docker, a daemon without iptables, or a request from the server itself) now resolves to `192.168.99.1` instead of whatever `X-Forwarded-For` it sent. That address is what the admin and user IP allow-lists, login history, rate limits, `SubscriptionIP`, `OptInIP` and `UnsubscriptionIP` see for those requests. A request through HAProxy, Caddy or the new user interface still resolves to the visitor. An integration that calls Octeth from the server itself with an `X-Forwarded-For` header naming another address no longer has that address used. See `INTERNAL_PROXY_NETWORKS` on [the configuration page](../getting-started/octeth-configuration) for keeping real IPv6 addresses.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
@@ -81,6 +85,7 @@ Unchanged: sources with **Return User Data** (the JSON response, including `_Ses
 - If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotate it once after upgrading to separate the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
 - Downgrading after v6.0.10 has run its upgrade: recovery keys of accounts with 2FA on no longer work (the password and the authenticator code still do), and enforced SMS delivery reports and inbound messages are refused until each gateway's webhook secret is rotated on the older version. Keep the pre-upgrade database backup if you may need to roll back.
 
+- If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
 ---
 
 Previous releases: [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)

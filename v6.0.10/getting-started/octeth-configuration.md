@@ -686,7 +686,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 37. **Trusted Proxies / Client IP Resolution**
 
     ```bash
-    INTERNAL_PROXY_NETWORKS=192.168.99.0/24 # the bundled front end's own container network; change only if you changed the compose subnet
+    INTERNAL_PROXY_NETWORKS=192.168.99.100,192.168.99.104,192.168.99.110 # the bundled proxies (HAProxy, Caddy, the new interface); change only if you changed the compose subnet
     TRUSTED_PROXIES=                       # extra trusted reverse proxies (IPv4 / CIDR, comma-separated); loopback is always trusted
     TRUST_CLOUDFLARE_CONNECTING_IP=false   # set true only when the app domain is served through Cloudflare (proxied DNS) and the origin is firewalled to Cloudflare's ranges
     ```
@@ -697,11 +697,17 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     The resolver now honours forwarded headers **only when the request's immediate peer is a trusted proxy**:
 
-    - **`INTERNAL_PROXY_NETWORKS`** (new in v6.0.0) is the bundled front end's own container network, and it is why a standard install now recovers the visitor's address with nothing to configure. Change it only if you changed the subnet in `docker-compose.yml`. Setting it empty leaves loopback as the only built-in trusted peer, which is the pre-v6.0.0 behaviour.
+    - **`INTERNAL_PROXY_NETWORKS`** (new in v6.0.0) lists the bundled proxies that forward the visitor's address: HAProxy (`192.168.99.100`), Caddy (`192.168.99.104`) and the new user interface (`192.168.99.110`), the static addresses in `docker-compose.yml`. It is why a standard install recovers the visitor's address with nothing to configure. Change it only if you changed the subnet in `docker-compose.yml`, and then list the three new addresses. Setting it empty leaves loopback as the only built-in trusted peer, which is the pre-v6.0.0 behaviour.
+
+        From v6.0.10 the default names these addresses instead of the whole `192.168.99.0/24` network (issue #4418). The network contains the Docker bridge gateway, `192.168.99.1`, which is the source address of every connection Docker's own userland proxy carries: visitors over IPv6 when the compose network is IPv4 only, a Docker daemon running without iptables, rootless Docker, and requests made from the server itself. Trusting the network let any such visitor choose their own address with an `X-Forwarded-For` header. The upgrade changes the value in your `.oempro_env` when it is exactly `192.168.99.0/24`, and keeps any other value. If you set your own value, do not list a whole subnet.
+
+        ::: tip Visitors that reach Octeth through Docker's userland proxy
+        These visitors now resolve to `192.168.99.1`, so they share one address in logs and in per-IP limits such as the login throttle. To keep their real addresses, either enable IPv6 on the compose network (`enable_ipv6` with an IPv6 subnet in `docker-compose.yml`), or put your own load balancer or CDN in front that sets `X-Forwarded-For` and list it in `TRUSTED_PROXIES`.
+        :::
 
         Until v6.0.0 this documentation stated that a standard install recovered the client IP automatically. It did not. The bundled HAProxy reaches the application over the container network rather than over loopback, so its address was never trusted, the forwarded chain was discarded, and Octeth recorded the container's address as the visitor on every install. The default here is the fix, and because it lives in Octeth's code rather than in this file it applies to upgraded installs as well as new ones. See the [v6.0.0 upgrade notes](/changelog) for what changes as a result, including the fact that historical subscription, opt-in and unsubscription IP values hold a container address and cannot be recovered.
 
-    - **`TRUSTED_PROXIES`** is for an **additional** proxy that *you* put in front of Octeth: your own load balancer, reverse proxy or CDN, as comma-separated IPv4 addresses and/or IPv4 CIDRs. It is not needed for the bundled front end, which `INTERNAL_PROXY_NETWORKS` covers. When the peer is trusted the chain is walked **right-to-left** and the first address that is **not** a trusted proxy is taken as the client IP. A browser is never a trusted peer, so a visitor cannot set their own address by sending the header.
+    - **`TRUSTED_PROXIES`** is for an **additional** proxy that *you* put in front of Octeth: your own load balancer, reverse proxy or CDN, as comma-separated IPv4 addresses and/or IPv4 CIDRs (an exact address, or the narrowest CIDR that covers it). It is not needed for the bundled front end, which `INTERNAL_PROXY_NETWORKS` covers. When the peer is trusted the chain is walked **right-to-left** and the first address that is **not** a trusted proxy is taken as the client IP. A browser is never a trusted peer, so a visitor cannot set their own address by sending the header.
     - **`TRUST_CLOUDFLARE_CONNECTING_IP`**: set `true` when the app domain is served through Cloudflare (proxied DNS). The client IP is then read from the `CF-Connecting-IP` header that Cloudflare writes, provided the request arrived through a trusted proxy and the value is a valid address that is neither loopback nor a trusted proxy. Leave it `false` on every install that is not behind Cloudflare.
 
         **Cloudflare installs that use a static certificate (`APP_DOMAIN_TLS_CERT`) need one of two setups.** From v6.0.1 HAProxy passes the real TCP peer through its TLS hop (issue #3103), so without one of them every visitor resolves to a Cloudflare edge address: in login and audit logs, in the admin **Authorized IP Addresses** check and in the subscription, opt-in and unsubscription IPs.
