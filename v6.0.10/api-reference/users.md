@@ -650,7 +650,7 @@ curl -X POST https://example.com/api.php \
 | WhiteListedEmailAddresses | String | No | Whitelisted email addresses. Omit to keep the existing row's value; pass an empty string to clear it. |
 | Enable2FA | String | No | Set to 'true' to enable 2FA. Takes effect only while 2FA is off and with a valid `2FACode`. **Changed in v6.0.1:** on success the response carries `MFA_RecoveryCode`, the only time the API returns it |
 | 2FACode | String | Conditional | Current code from the authenticator app enrolled with the `MFA_SecretKey` that `user.current` returns (required when enabling 2FA) |
-| Cancel2FA | String | No | Set to 'true' to disable 2FA. Clears the stored secret and recovery code, so enabling 2FA again issues a new pair |
+| Cancel2FA | String | No | Set to 'true' to disable 2FA. Clears the stored secret and recovery code, so enabling 2FA again issues a new pair. <Badge type="warning" text="Changed in v6.0.10" /> A caller authenticated as the user must also send `CurrentPassword`: without it the call answers `ErrorCode 9`, and with a wrong one `ErrorCode 10`, and nothing is changed. An admin-authenticated caller is not asked for it. [`user.2fa.disable`](#disable-two-factor-authentication) does the same as a dedicated command |
 
 ::: code-group
 
@@ -698,7 +698,7 @@ curl -X POST https://example.com/api.php \
 4: Invalid 2FA code
 5: User not found
 6: Email address or username already exists
-9: CurrentPassword is required to change the password (v6.0.0)
+9: CurrentPassword is required to change the password (v6.0.0), or to turn off two-factor authentication with Cancel2FA (v6.0.10)
 10: CurrentPassword is incorrect (v6.0.0)
 11: Password must be a string (v6.0.0)
 12: The account could not be updated, no change was saved (v6.0.4)
@@ -735,6 +735,172 @@ A call without any of these parameters behaves exactly as before.
 
 ::: tip Error code 12 (v6.0.4)
 A call that changes the password, turns on two-factor authentication or disables the account also signs the user out of every browser where "Remember me" was ticked in the classic user area. When that sign-out cannot be recorded, nothing is saved and the call answers `ErrorCode 12` instead of reporting success. Retry the call. Every other `user.update` response is unchanged.
+:::
+
+## Enrol Two-Factor Authentication
+
+<Badge type="info" text="POST" /> `/api/v1/user.2fa.enrol`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: User session or User API Key of the account owner. A team member and an AI agent key are refused
+- v1 REST alias: `POST /api/v1/user.2fa.enrol`. Legacy access via `/api.php` is also supported
+- Rate limit: 20 requests per minute
+:::
+
+Issues the secret for an authenticator app. Nothing is turned on yet: call `user.2fa.verify` with a code from the authenticator to turn two-factor authentication on, and that call returns the recovery code. Calling it again before verifying returns the same secret. Once two-factor authentication is on, the secret is never returned again: turn it off with `user.2fa.disable` to enrol a new authenticator.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| Command | String | Yes | API command: `user.2fa.enrol` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "user.2fa.enrol",
+    "SessionID": "your-session-id"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "SecretKey": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+  "Issuer": "Octeth",
+  "OTPAuthURL": "otpauth://totp/Octeth%3Ajane%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Octeth",
+  "QRCodeURL": "https://example.com/system/qr?data=otpauth://totp/..."
+}
+```
+
+```txt [Error Codes]
+0: Success
+2: Two-factor authentication is already on
+3: Two-factor authentication could not be set up
+```
+
+:::
+
+## Verify Two-Factor Authentication
+
+<Badge type="info" text="POST" /> `/api/v1/user.2fa.verify`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: User session or User API Key of the account owner. A team member and an AI agent key are refused
+- v1 REST alias: `POST /api/v1/user.2fa.verify`. Legacy access via `/api.php` is also supported
+- Rate limit: 10 requests per minute
+:::
+
+Turns two-factor authentication on once a code from the authenticator enrolled with `user.2fa.enrol` checks out. From then on `user.login` asks for a code. Each code is accepted once. The response carries the recovery code, the only time any API call returns it. Turning two-factor authentication on also signs the account out of every browser where "Remember me" was ticked; when that cannot be recorded, nothing is saved and the call answers `ErrorCode 5`.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| Command | String | Yes | API command: `user.2fa.verify` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+| Code | String | Yes | Six-digit code from the authenticator |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "user.2fa.verify",
+    "SessionID": "your-session-id",
+    "Code": "123456"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "2FA_Enabled": "Yes",
+  "RecoveryCode": "1a2b-3c4d-5e6f-7a8b-9c0d-1e2f-3a4b-5c6d"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Code is missing
+2: Two-factor authentication is already on
+3: No authenticator is enrolled (call user.2fa.enrol first)
+4: The code could not be verified
+5: Two-factor authentication could not be turned on, nothing was saved
+```
+
+:::
+
+Store the recovery code somewhere safe. `user.login` accepts it as `TFARecoveryCode` when the authenticator is lost, and signing in with it turns two-factor authentication off.
+
+## Disable Two-Factor Authentication
+
+<Badge type="info" text="POST" /> `/api/v1/user.2fa.disable`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: User session or User API Key of the account owner. A team member and an AI agent key are refused
+- v1 REST alias: `POST /api/v1/user.2fa.disable`. Legacy access via `/api.php` is also supported
+- Rate limit: 10 requests per minute. Wrong passwords also count toward the same limit as `user.login` (error `429`)
+:::
+
+Turns the account's two-factor authentication off after confirming the current password, and clears the secret and the recovery code. Success is reported only once the change is saved.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| Command | String | Yes | API command: `user.2fa.disable` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+| CurrentPassword | String | Yes | The account's current password |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "user.2fa.disable",
+    "SessionID": "your-session-id",
+    "CurrentPassword": "their-password"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "2FA_Enabled": "No"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: CurrentPassword is missing
+2: Two-factor authentication is not on
+3: CurrentPassword is incorrect
+5: Two-factor authentication could not be turned off, nothing was changed
+429: Too many failed attempts. Try again later
+```
+
 :::
 
 ## Get Monthly User Snapshot

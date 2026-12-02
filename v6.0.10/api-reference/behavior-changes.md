@@ -18,6 +18,10 @@ This page is written as changes merge during the release cycle, not at release t
 
 Octeth now stores user API keys only as a keyed hash (issue #4304), so `user.apikey.list` returns every key masked in its `APIKey` field: eight asterisks followed by the key's last four characters, for owners and team members alike. The full key is returned once, by `user.apikey.create`. Every existing key keeps working unchanged. An integration that reads its key back from `user.apikey.list` instead of storing it must copy the key before upgrading, or create a new one afterwards. Sub-admin keys were already shown only by `admin.subadmin.apikey.regenerate`, and `emailgateway.getapis` still returns the full sender API key to its owner.
 
+### `user.update` asks for the current password to turn off two-factor authentication
+
+A `user.update` call authenticated as the user (a user session or a user API key) that sends `Cancel2FA=true` now has to send `CurrentPassword` too (issue #4382). Without it the call answers `ErrorCode 9`, with a wrong one `ErrorCode 10`, and two-factor authentication stays on. The classic Account screen has always asked for the password, so only an integration that turned 2FA off through the API is affected. A call authenticated with the admin API key is not asked for it. The new `user.2fa.enrol`, `user.2fa.verify` and `user.2fa.disable` commands are the owner's own two-factor flow.
+
 ## Tier 2: shape and value changes
 
 ### `admin.bounce.webhook.get` reveals `BOUNCE_WEBHOOK_SECRET`
@@ -30,6 +34,7 @@ Once two-factor authentication is on, Octeth keeps only a one-way hash of the re
 
 ## Upgrade checklist
 
+- If an integration turns off an account's two-factor authentication with `user.update` `Cancel2FA=true` on a user session or user API key, send the account's `CurrentPassword` with it, or use `user.2fa.disable`.
 - Copy every user API key your integrations read back from `user.apikey.list` before upgrading: afterwards the list shows only the last four characters. Downgrading after v6.0.10 has run its upgrade: user and sub-admin API keys no longer authenticate and have to be created again on the older version, because their plaintext is gone. Keep the pre-upgrade database backup if you may need to roll back.
 - If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotate it once after upgrading to separate the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
 - Downgrading after v6.0.10 has run its upgrade: recovery keys of accounts with 2FA on no longer work (the password and the authenticator code still do), and enforced SMS delivery reports and inbound messages are refused until each gateway's webhook secret is rotated on the older version. Keep the pre-upgrade database backup if you may need to roll back.
