@@ -11,7 +11,7 @@ A team member sign-in has two steps:
 1. `member.login` checks the person's credentials and returns a **person session**: a `SessionID` that can call only the `member.*` commands on this page, for 30 minutes. It cannot act on any account.
 2. `member.switch` picks one of the person's memberships and returns a **member session**: a new `SessionID` that acts as that account through the API, within what the member's role allows (see [Roles](#roles)). The `SessionID` sent to `member.switch` stops working.
 
-A member session is checked on every request. It ends at once, with error `99998` and a `MemberSessionEnded` reason, when the membership is removed, suspended or changed, the person is disabled or changes password, the account is disabled or changes its credentials, team members are turned off for the account's user group, or the account or its user group starts requiring two-factor authentication from members who have none (see [Team Settings](#team-settings)).
+A member session is checked on every request. It ends at once, with error `99998` and a `MemberSessionEnded` reason, when the membership is removed, suspended or changed, the person is disabled or changes password, the account is disabled or changes its credentials, team members are turned off for the account's user group, the account or its user group starts requiring two-factor authentication from members who have none (see [Team Settings](#team-settings)), or staff force a password reset on the person.
 
 Team members are available for an account only when its user group allows them (`LimitTeamMembers` above 0). The account's own sign-in with `user.login` is not affected and keeps working as before. Team members cannot sign in to the legacy user area.
 
@@ -148,6 +148,10 @@ Some commands need `Audience.Read` only for part of what they do (v6.0.7): `camp
 
 Signs a team member in and opens a person session. The response lists the accounts the person can switch to.
 
+::: warning Behavior change (v6.0.10, #4433)
+A correct password for a person whose password reset staff forced (`admin.user.member.passwordreset.force`) is refused with error `8` and `ErrorText` "Password reset required", and no session is opened. A wrong password still answers error `3`. Open person and member sessions of that person end on their next request (`MemberSessionEnded` `password_reset_required`). `member.passwordremind` and `member.passwordreset` keep working, and the new password clears the requirement.
+:::
+
 When the person has two-factor authentication on, send the six-digit code from the authenticator as `TFACode`. A first request without it answers error `6`, which tells the client to ask for the code. `TFARecoveryCode` replaces the code with the recovery key from enrolment: it signs the person in and turns their two-factor authentication off, so they have to enrol again.
 
 **Request Body Parameters:**
@@ -226,6 +230,7 @@ curl -X POST https://example.com/api.php \
 3: Invalid login information (the same answer for an unknown address, a wrong password and a disabled person)
 6: Two-factor authentication code is required, or the code or recovery key is wrong
 7: Team members are not available on this installation
+8: Staff forced a password reset on this person (v6.0.10). ErrorText is "Password reset required". Answered only to a correct password. Choose a new password with member.passwordremind and member.passwordreset
 429: Too many failed attempts. Try again later (RetryAfterSeconds says when)
 ```
 
@@ -396,6 +401,7 @@ A member session ends with error `99998` on the first request after a change tak
 | `account_credentials_changed` | The account's own username or password changed |
 | `team_members_disabled` | Team members are turned off for the account's user group |
 | `two_factor_required` | The user group requires two-factor authentication and the person has none |
+| `password_reset_required` | Staff forced a password reset on the person (v6.0.10) |
 | `invalid_session` | The session data is not valid |
 
 ```json
@@ -798,7 +804,8 @@ curl -X GET "https://example.com/api/v1/team.member.list" \
       "InvitedByPersonID": null,
       "CreatedAt": "2026-10-20 09:12:44",
       "UpdatedAt": "2026-10-20 09:12:44",
-      "LastLoginAt": "2026-10-26 15:00:00"
+      "LastLoginAt": "2026-10-26 15:00:00",
+      "PasswordResetRequired": false
     }
   ],
   "Seats": {
@@ -1306,7 +1313,7 @@ Accepts an invitation and adds the membership. The person's email address must b
 
 1. **Signed in.** Send the `SessionID` of a person session (`member.login`) or a member session. A person with a different address is refused with error `10`.
 2. **New person.** Without a session, send a `Password` (8 characters to 72 bytes): the team member is created with it.
-3. **Existing person.** Without a session, send the person's current `Password`. A person with two-factor authentication on answers error `15`: sign in with `member.login` first and send that `SessionID`.
+3. **Existing person.** Without a session, send the person's current `Password`. A person with two-factor authentication on answers error `15`: sign in with `member.login` first and send that `SessionID`. A person whose password reset staff forced answers error `16` to the right password and must choose a new one first (v6.0.10).
 
 Accepting does not sign the person in: sign in with `member.login` (or `member.switch` from an existing session) next. When the account requires two-factor authentication from members (the account's or its user group's setting, see [Team Settings](#team-settings)), `TwoFactorRequired` is `true` and `member.switch` asks the person to enrol first. The inviting member, or the account owner when the owner invited, gets an email that the invitation was accepted.
 
@@ -1371,6 +1378,7 @@ curl -X POST https://example.com/api/v1/team.invitation.accept \
 13: The team member could not be created, try again
 14: Another change to the team is in progress, try again
 15: The person has two-factor authentication on: sign in with member.login and send its SessionID
+16: Staff forced a password reset on the existing person with this address (v6.0.10). ErrorText is "Password reset required". Answered only to a correct password
 429: Too many failed attempts
 ```
 

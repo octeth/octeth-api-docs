@@ -3418,7 +3418,8 @@ curl -X POST https://example.com/api.php \
       "InvitedByPersonID": null,
       "CreatedAt": "2026-10-01 10:00:00",
       "UpdatedAt": "2026-10-01 10:00:00",
-      "LastLoginAt": "2026-10-20 09:30:00"
+      "LastLoginAt": "2026-10-20 09:30:00",
+      "PasswordResetRequired": false
     }
   ],
   "Invitations": [
@@ -3458,7 +3459,7 @@ curl -X POST https://example.com/api.php \
 
 :::
 
-`Seats.Used` counts members of every status plus pending invitations. `Seats.Limit` is the user group's `LimitTeamMembers`, and `TeamMembersEnabled` is `false` when it is `0`. Times are UTC. `LastLoginAt` is the person's last sign-in to any account.
+`Seats.Used` counts members of every status plus pending invitations. `Seats.Limit` is the user group's `LimitTeamMembers`, and `TeamMembersEnabled` is `false` when it is `0`. Times are UTC. `LastLoginAt` is the person's last sign-in to any account. `PasswordResetRequired` is `true` when staff forced a password reset on the member's person ([`admin.user.member.passwordreset.force`](#force-a-password-reset-on-a-customer-s-team-member), or `admin.users.passwordreset.force` with `IncludeTeamMembers`) and they have not chosen a new password yet. It is `false` until the v6.0.10 database migrations have run (new in v6.0.10).
 
 `RequireMemberTwoFactor` is the user group's requirement for member two-factor authentication. `AccountRequiresMemberTwoFactor` is the account owner's own (set with [`team.settings.update`](/v6.0.10/api-reference/team-members#change-team-settings)), and `MemberTwoFactorRequired` is `true` when either one is. Both are `false` until the database migrations of v6.0.5 have run.
 
@@ -3544,6 +3545,93 @@ curl -X POST https://example.com/api.php \
 5003: The user is outside the user groups this admin account may access
 99998: Authentication failure
 99999: Not enough privileges
+```
+
+:::
+
+## Force a Password Reset on a Customer's Team Member
+
+<Badge type="info" text="POST" /> `/api/v1/admin.user.member.passwordreset.force`
+
+<Badge type="tip" text="New in v6.0.10" />
+
+::: tip API Usage Notes
+- Authentication required: Admin API Key
+- Required privilege: `User.Update`
+- v1 REST alias: `POST /api/v1/admin.user.member.passwordreset.force`. Legacy access via `/api.php` is also supported
+:::
+
+Requires a new password from one team member of the customer account, for use after a breach. The requirement is on the person, not on the membership, because a team member's password is the same for every account they belong to: until they choose a new password, `member.login` and `team.invitation.accept` refuse their correct password with `ErrorText` `Password reset required`, and every session they hold, in this account and any other, ends on its next request (the API answers it with error 99998 and `MemberSessionEnded` `password_reset_required`). The member chooses a new password with `member.passwordremind` and `member.passwordreset`, which clears the requirement.
+
+Nothing is emailed, and API keys the member created keep working: remove the member with `admin.user.member.remove` to revoke them. An `Owner` membership is never changed (error 5). Calling it again for a person who must already reset answers `Changed` `false`. Each call is written to the account audit log. Disabled in demo mode.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| Command | String | Yes | API command: `admin.user.member.passwordreset.force` |
+| AdminAPIKey | String | Yes | Admin API key |
+| UserID | Integer | Yes | The customer account |
+| MembershipID | Integer | Yes | The member, from `admin.user.members.list` |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "admin.user.member.passwordreset.force",
+    "AdminAPIKey": "your-admin-api-key",
+    "UserID": 42,
+    "MembershipID": 7
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Member": {
+    "MembershipID": 7,
+    "PersonID": 3,
+    "EmailAddress": "ada@example.com",
+    "Role": "Admin",
+    "Status": "Active",
+    "PersonStatus": "Active",
+    "TwoFactorEnabled": true,
+    "InvitedByPersonID": null,
+    "CreatedAt": "2026-10-01 10:00:00",
+    "UpdatedAt": "2026-10-01 10:00:00",
+    "LastLoginAt": "2026-10-20 09:30:00",
+    "PasswordResetRequired": true
+  },
+  "Changed": true
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 5,
+  "ErrorText": "The Owner membership cannot be changed"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: MembershipID is missing
+3: No team member with this MembershipID in this account
+5: The membership is the account Owner and cannot be changed
+7: Team members are not available on this installation
+8: The database upgrade that adds this feature has not run
+99: The change could not be saved
+5001: UserID is missing
+5002: User not found
+5003: The user is outside the user groups this admin account may access
+99998: Authentication failure
+99999: Not enough privileges
+NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
 ```
 
 :::
@@ -4357,7 +4445,7 @@ NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
 
 Requires a new password from every user account in the chosen scope, for use after a breach. For each account it signs the account out everywhere (every legacy and new interface session ends on its next request), revokes its remembered sign-ins, records an entry in the account's audit log and makes its next sign-in ask for a new password. A flagged account's sign-in with its old password is refused with `ErrorText` `Password reset required` (see `user.login`), and the user chooses a new password through Forgot password, which works for a flagged account even when "Let users reset a forgotten password" is off. A new password clears the flag.
 
-Nothing is emailed, and API keys keep working. Team members are not affected by the flag. Accounts are processed in batches of 500, so a run over every account of a large install takes a while. Running it again is safe. Send `CountOnly` first to show how many accounts a run affects. A sub-admin limited to some user groups reaches only accounts in them. Disabled in demo mode.
+Nothing is emailed, and API keys keep working. Team members are not affected unless `IncludeTeamMembers` is `true`. Accounts are processed in batches of 500, so a run over every account of a large install takes a while. Running it again is safe. Send `CountOnly` first to show how many accounts a run affects. A sub-admin limited to some user groups reaches only accounts in them. Disabled in demo mode.
 
 **Request Body Parameters:**
 
@@ -4370,6 +4458,9 @@ Nothing is emailed, and API keys keep working. Team members are not affected by 
 | UserGroupID | Integer | No      | The user group, required when `Scope` is `usergroup` |
 | UserIDs     | String | No       | Comma separated user IDs (at most 1,000), required when `Scope` is `users` |
 | CountOnly   | Boolean | No      | `true` returns `Count` and changes nothing |
+| IncludeTeamMembers | Boolean | No | `true` also requires a new password from every team member with a non-Owner membership in the matched accounts (new in v6.0.10, #4433). The requirement is on the person, so it applies to their sign-in to every account they belong to, as [`admin.user.member.passwordreset.force`](#force-a-password-reset-on-a-customer-s-team-member) describes. Without it the request and response are unchanged |
+
+With `IncludeTeamMembers`, the response also carries `MembersCount` (with `CountOnly`: the non-Owner memberships in the matched accounts) or `MembersFlagged` (on a run: the memberships whose person was flagged, each with an entry in that account's audit log). A person with memberships in two matched accounts is counted once per membership. Members are flagged only after every account was, so a run that stops with error 5 has flagged no members unless the accounts all finished. Error 4 also covers the team member database upgrade when `IncludeTeamMembers` is sent.
 
 ::: code-group
 
@@ -4408,7 +4499,7 @@ curl -X POST https://example.com/api/v1/admin.users.passwordreset.force \
 2: UserGroupID is missing or names no user group
 3: UserIDs is missing, malformed, lists more than 1,000 IDs or names an account that does not exist
 4: The database upgrade that adds this feature has not run
-5: A batch failed. Count holds the accounts already flagged, and running again is safe
+5: A batch failed. Count holds the accounts already flagged (and MembersFlagged the memberships, with IncludeTeamMembers), and running again is safe
 5003: The user group or an account is outside the user groups this admin account may access
 99999: The administrator does not hold the Security privilege
 NOT AVAILABLE IN DEMO MODE.: Feature disabled in demo mode
