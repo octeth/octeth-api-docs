@@ -277,6 +277,41 @@ A screen that prints its own HTML instead must send the token itself:
 
 For AJAX calls, send the same value in the `X-Octeth-User-CSRF-Token` header. Calls to `api.php` are not affected.
 
+## Admin Pages and the Content Security Policy
+
+Since v6.0.10, the legacy admin area (`/app/admin/`) sends an enforced `Content-Security-Policy`. Scripts run only from files on the Octeth server or from inline `<script>` blocks that carry the page's nonce, a random value that changes on every request. The browser blocks everything else, and an administrator sees nothing happen.
+
+This affects plugin markup that Octeth prints inside an admin page, which today means the settings tab a plugin adds with `Admin.Integrations.Tabs`:
+
+- Inline `<script>` blocks in the tab's content need no change. Octeth adds the nonce to them before it prints the tab.
+- Inline event handler attributes (`onclick="..."`, `onchange="..."` and the rest) and `javascript:` links are blocked whatever the nonce. Attach the handler from a script instead:
+
+```html
+<a href="#" id="my-plugin-test-button">Test</a>
+<script>
+jQuery_v341('#my-plugin-test-button').on('click', function (e) {
+    e.preventDefault();
+    // ...
+});
+</script>
+```
+
+- `eval()`, `new Function()` and `setTimeout()` or `setInterval()` with a string are blocked. Pass a function.
+- HTML loaded over AJAX and inserted with `.html()` cannot run the `<script>` blocks inside it, because they were made by another request and carry another nonce. Run that code from the page's own script after inserting the HTML.
+- Scripts and AJAX calls to other hosts are blocked (`script-src 'self'`, `connect-src 'self'`). Serve scripts from the plugin's folder and call other services from PHP.
+
+Plugin screens under `/app/<plugin>/` (for example a plugin dashboard) do not get the policy, even when they render the admin layout.
+
+If your own admin page prints an inline script, print the nonce on it:
+
+```php
+<script<?php InterfaceScriptNonce(); ?>>
+    // ...
+</script>
+```
+
+Violations are logged to `data/logs/csp_reports-<date>.log` on the server, one line per distinct violation an hour.
+
 ## Hook Naming Conventions
 
 Octeth hooks follow consistent naming patterns for easy discovery and understanding:
