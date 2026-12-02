@@ -79,6 +79,10 @@ A <code v-pre>{{ if }}</code>, <code v-pre>{{ elseif }}</code> or <code v-pre>{{
 
 The classic interface's `set_value()` form helper now HTML-escapes its value on every call (issue #3420). Before, it escaped a field only the first time a page printed it and returned the raw value on later calls for the same field name, so a page that showed one field twice printed the second copy unescaped. A custom plugin template that printed a field twice and wrapped the later copy in `esc()` or `htmlspecialchars()` to make up for it now shows that copy double-encoded (`&amp;amp;` instead of `&amp;`). Plugins that print `set_value()` directly need no change.
 
+### OAuth dynamic client registration is closed on installations that never used it
+
+`POST /oauth/register` now answers 404, and `/.well-known/oauth-authorization-server` no longer lists `registration_endpoint`, unless `MCP_DYNAMIC_REGISTRATION` allows it (issue #4395). `on` opens registration to anyone and `off` closes it. The default, `auto`, keeps registration open only on an installation where a customer or staff member has already approved an assistant that registered itself (a disconnected one counts), so an upgraded installation that never approved one is closed. An MCP client that supports Client ID Metadata Documents (`client_id_metadata_document_supported` is still `true`) is not affected. Registered clients that never obtained a token or code within a day, or are idle for 90 days with no live connection, are deleted daily, so a client that registered and never connected must register again. See `MCP_DYNAMIC_REGISTRATION` on [the configuration page](../getting-started/octeth-configuration).
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
@@ -95,6 +99,7 @@ The classic interface's `set_value()` form helper now HTML-escapes its value on 
 
 - If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
 - If a custom plugin template wraps a repeated `set_value()` call in `esc()` or `htmlspecialchars()`, remove the wrapper, or that copy shows double-encoded.
+- If you build an MCP client that registers itself at `/oauth/register`, either support Client ID Metadata Documents or ask the operator to set `MCP_DYNAMIC_REGISTRATION=on`.
 ---
 
 Previous releases: [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)
