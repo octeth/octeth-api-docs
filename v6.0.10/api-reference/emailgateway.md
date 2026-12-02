@@ -1601,13 +1601,13 @@ Note that the public variant (`emailgateway.getevents.public`) still requires `D
 | SessionID     | String  | No       | Session ID obtained from login                           |
 | APIKey        | String  | No       | API key for authentication                               |
 | DomainID      | Integer | No       | Sender domain ID to scope the query to. Omit to return events across all of the authenticated user's sender domains. |
-| StartFrom     | Integer | Yes      | Starting record index for pagination                     |
-| RetrieveCount | Integer | Yes      | Number of records to retrieve (max 100)                  |
+| StartFrom     | Integer | Yes      | Starting record index for pagination (0 to 1,000,000)    |
+| RetrieveCount | Integer | Yes      | Number of records to retrieve (1 to 100). A larger value returns 100 |
 | StartDate     | String  | No       | Start date filter (Y-m-d format)                         |
 | EndDate       | String  | No       | End date filter (Y-m-d format)                           |
 | Event         | String  | No       | Filter by event type (delivery, bounce, open, click, etc.) |
-| Query         | String  | No       | Search query string                                      |
-| MessageID     | String  | No       | A `MessageID` returned by the send endpoint. Without `ExactMessageID` it is matched as free text anywhere in the event |
+| Query         | String  | No       | Search query string, at most 256 bytes                   |
+| MessageID     | String  | No       | A `MessageID` returned by the send endpoint, at most 256 bytes. Without `ExactMessageID` it is matched as free text anywhere in the event |
 | ExactMessageID | Boolean | No      | Since v6.0.2. `true` matches `MessageID` exactly against the message's ID, so only that message's events are returned. Without it `MessageID` keeps its free-text behaviour |
 
 ::: code-group
@@ -1670,6 +1670,7 @@ curl -X POST https://example.com/api.php \
 2: Domain not found or access denied (only when DomainID is supplied)
 4: Missing required parameter (StartFrom)
 5: Missing required parameter (RetrieveCount)
+15: Query, MessageID or Event is not a string, or Query or MessageID is longer than 256 bytes (v6.0.10)
 ```
 
 :::
@@ -1691,12 +1692,13 @@ A sender API key or SMTP credential a team member created is refused like an unk
 | Parameter     | Type    | Required | Description                                              |
 |---------------|---------|----------|----------------------------------------------------------|
 | SenderAPIKey  | String  | Yes      | API key for the sender domain (Bearer token)             |
-| StartFrom     | Integer | No       | Starting record index for pagination (default: 0)        |
-| RetrieveCount | Integer | No       | Number of records to retrieve (default: 5, max 100)      |
+| StartFrom     | Integer | No       | Starting record index for pagination (default: 0, at most 1,000,000) |
+| RetrieveCount | Integer | No       | Number of records to retrieve (default: 5, 1 to 100). Since v6.0.10 a larger value returns 100 |
 | StartDate     | Integer | No       | Start date filter (Unix timestamp)                       |
 | EndDate       | Integer | No       | End date filter (Unix timestamp)                         |
 | Event         | String  | No       | Filter by event type                                     |
-| MessageID     | String  | No       | Filter by message ID                                     |
+| MessageID     | String  | No       | Filter by message ID, at most 256 bytes. Overrides `Query` |
+| Query         | String  | No       | Free-text search over the event, at most 256 bytes       |
 
 ::: code-group
 
@@ -1744,6 +1746,7 @@ curl -X GET https://example.com/api/v1/events \
 5: Missing RetrieveCount
 13: Invalid SenderAPIKey
 14: The SenderAPIKey was created by a team member who has no audience data access (HTTP 403, v6.0.7)
+15: Invalid Query, MessageID or Event: not a string, or longer than 256 bytes (HTTP 422, v6.0.10)
 429: Too many requests
 ```
 
