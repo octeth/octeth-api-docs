@@ -137,6 +137,10 @@ To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-
 
 `campaign.recipients.get`, `campaign.linkclicks.get`, `campaign.recipients.activity.get`, `campaign.abtest.get`, `email.smtp.render` and `user.snapshot` now apply a sub-admin's allowed user groups when called with admin access (issue #4475). A sub-admin limited to some user groups gets the same answer for a campaign or account outside them as for one that does not exist: `ErrorCode 3` on the four campaign commands, an error with code `1` ("Invalid UserID parameter") on `email.smtp.render`, and `ErrorCode 5` on `user.snapshot`. The master admin API key, admins without a group limit and user calls see no change.
 
+### `campaign.get` reads only the integer form of `CampaignID`
+
+`campaign.get` and `campaign.recipients.get` now read `CampaignID` as an integer (issue #4478). A plain id such as `1170` returns the same campaign as before, and a non-numeric value still returns `ErrorCode 2`. A numeric string in another form, such as `117e1`, `1170.0` or ` 1170`, used to reach the database as written and could name a different campaign from the one the request was checked against. It is now read as its integer value. `admin.campaign.details` returns its campaign data, velocity, queue status and batch summary for the same campaign id, and a sub-admin limited to some user groups never receives a campaign outside them.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
