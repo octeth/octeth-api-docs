@@ -32,6 +32,10 @@ Calls authenticated with the account's API key or session are not affected when 
 
 A `subscriber.optin` call to `api.php` now needs a credential (issue #4457). A call with no user API key or session, no admin credential and no internal signature answers HTTP 401 with `ErrorCode 99998` and changes nothing. A user may only confirm or reject pending subscribers on lists they own, and another account's list answers `ErrorCode 4`, the same as an unknown list. The confirmation and reject links in opt-in emails (`oc.php?p=...`) keep working unchanged. `opt_confirm.php` no longer accepts plain `ListID`, `SubscriberID` and `Mode` parameters or a base64 `p` value: Octeth never sent those link forms, and such a request now shows the error page. A team member now needs the `Audience.Manage` permission to call `subscriber.optin`.
 
+### A subscriber session can no longer subscribe itself with `subscriber.update`
+
+A `subscriber.update` call made by the subscriber themself (`Access=subscriber`, after `subscriber.login`) may now only withdraw consent (issue #4460). `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. `Subscribed`, `Opt-In Pending` and any `BounceType` answer `ErrorCode 12` and change nothing. `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for such a call, which records the request's address and time. The subscriber area's profile page, which sends only custom fields, is unaffected, and so are calls made with the account's API key or session and admin calls.
+
 ### The old user area redirects to the new user interface
 
 Every page of the old user area at `/app/user/` now answers a permanent redirect (HTTP 301) to the new user interface (issue #4380). A page with a direct equivalent, such as a campaign report or a list's subscribers, opens that page. Anything else opens the new interface's landing page. The site root `index.php` redirects to the new interface too. Two paths stay where they are: `/app/user/css`, which the subscriber area and email previews load, and `/app/user/logout/`. Plugin pages under `/app/<plugin>/`, plugin webhooks and plugin metrics endpoints are not redirected.
