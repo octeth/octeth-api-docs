@@ -111,6 +111,24 @@ The classic interface's `set_value()` form helper now HTML-escapes its value on 
 
 Five account time zone labels resolved to a zone PHP rejects or to the wrong country (issue #4183). They now resolve as follows, with daylight saving time: `(GMT-03:00) Greenland` to `America/Nuuk`, `(GMT) Edinburgh` to `Europe/London`, `(GMT+01:00) Bern` to `Europe/Zurich`, `(GMT+06:30) Rangoon` to `Asia/Yangon`, and `(GMT+02:00) Kyev` to `Europe/Kyiv` instead of `Europe/Minsk`. This applies to campaign scheduling, SMS campaigns, journey ScheduledPull time windows and dates shown in the user area. Before, a scheduled campaign whose time zone resolved to one of the first four never started, a recurring one stopped the campaign check with an error, and a journey window ran on the label's fixed offset. A Kyev account's journey window opened an hour early in winter. The stored labels are unchanged. A one-time campaign that was stuck sends after the upgrade, see [Accounts in five time zones move to their real zone](../getting-started/upgrading-octeth#accounts-in-five-time-zones-move-to-their-real-zone).
 
+### The SMS workers run on PHP 8.4
+
+The nine SMS worker programs now run on `/usr/bin/php8.4` instead of `/usr/bin/php5.6` (issue #4374, part of #4364). Sending, delivery reports, replies, opt-outs, event counts and Keitaro clicks give the same results as on PHP 5.6. The API and the classic interface still run on PHP 5.6. The workers load your enabled plugins, so plugin code they run now runs on PHP 8.4 too.
+
+| Program in `oempro.conf` | Script | Roll back to PHP 5.6 |
+|---|---|---|
+| `oempro_sms_queue_processor` | `cli/sms_queue_processor.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_queue_processor.php` |
+| `oempro_sms_campaign_enqueue` | `cli/sms_campaign_enqueue_worker.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_campaign_enqueue_worker.php` |
+| `oempro_sms_campaign_release` | `cli/sms_campaign_release_worker.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_campaign_release_worker.php` |
+| `oempro_sms_keitaro_poller` | `cli/sms_keitaro_poller.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_keitaro_poller.php` |
+| `oempro_sms_campaign_sender` | `cli/sms_campaign_sender.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_campaign_sender.php` |
+| `oempro_sms_events` | `cli/sms_events_worker.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_events_worker.php` |
+| `oempro_sms_delivery_reports` | `cli/sms_delivery_report_processor.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_delivery_report_processor.php` |
+| `oempro_sms_inbound` | `cli/sms_inbound_processor.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_inbound_processor.php` |
+| `oempro_sms_optout_unsubscribe` | `cli/sms_optout_unsubscribe_worker.php` | `command=/usr/bin/php5.6 /var/www/html/cli/sms_optout_unsubscribe_worker.php` |
+
+To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-processes/oempro.conf` with the line in the table, then run `docker exec oempro_supervisor supervisorctl reread` and `docker exec oempro_supervisor supervisorctl update <program>`. An upgrade replaces `oempro.conf`, so repeat the rollback after each upgrade until the cause is fixed.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
@@ -128,6 +146,7 @@ Five account time zone labels resolved to a zone PHP rejects or to the wrong cou
 - If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
 - If a custom plugin template wraps a repeated `set_value()` call in `esc()` or `htmlspecialchars()`, remove the wrapper, or that copy shows double-encoded.
 - If you build an MCP client that registers itself at `/oauth/register`, either support Client ID Metadata Documents or ask the operator to set `MCP_DYNAMIC_REGISTRATION=on`.
+- If `ENABLED_PLUGINS` is not empty, check your plugins on PHP 8.4 right after upgrading (the PHP 8.4 extensions arrive with the upgraded image): `docker exec oempro_supervisor /usr/bin/php8.4 /var/www/html/cli/php84_plugin_smoke.php`. If a plugin fails, roll the nine SMS workers back to PHP 5.6 (see "The SMS workers run on PHP 8.4") until the plugin passes.
 ---
 
 Previous releases: [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)
