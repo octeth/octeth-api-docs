@@ -1639,7 +1639,7 @@ curl -X POST https://example.com/api.php \
 | APIKey    | String | No       | API key for authentication            |
 | SubscriberID | Integer | Yes   | ID of the subscriber                  |
 | SubscriberListID | Integer | Yes | ID of the subscriber list           |
-| EmailAddress | String | No    | New email address. <Badge type="tip" text="Fixed in v6.0.6" /> Sending the stored address back, in any letter case, is not an address change: the other lists and global field values are left as they are. |
+| EmailAddress | String | No    | New email address. <Badge type="tip" text="Fixed in v6.0.6" /> Sending the stored address back, in any letter case, is not an address change: the other lists and global field values are left as they are. <Badge type="warning" text="Changed in v6.0.10" /> Refused for a subscriber session with `ErrorCode 12`. |
 | SubscriptionStatus | String | No | New status: Opt-In Pending, Subscribed, Opt-Out Pending, Unsubscribed. <Badge type="warning" text="Changed in v6.0.10" /> A subscriber session (`Access=subscriber`) may only set `Unsubscribed` or `Opt-Out Pending`. Any other value answers `ErrorCode 12`. |
 | UnsubscriptionIP | String | No | IP address for unsubscription. <Badge type="warning" text="Changed in v6.0.10" /> Ignored for a subscriber session, which records the request's IP address. |
 | UnsubscriptionDate | String | No | Date for unsubscription (Y-m-d H:i:s). <Badge type="warning" text="Changed in v6.0.10" /> Ignored for a subscriber session, which records the request time. |
@@ -1696,7 +1696,7 @@ No new error codes are introduced. Two consequences worth calling out:
 :::
 
 ::: warning What a subscriber session can change
-<Badge type="warning" text="Changed in v6.0.10" /> When the call is made by the subscriber themself (`Access=subscriber`, the session `subscriber.login` opens), `subscriber.update` only lets the subscriber withdraw consent: `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. Setting `Subscribed` or `Opt-In Pending`, or sending any `BounceType`, answers `ErrorCode 12` and changes nothing, because it would confirm a double opt-in without the confirmation link or lift a suppression (issue #4460). `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for a subscriber session. Profile edits that send only custom fields work as before. Calls made with the account's API key or session, and admin calls, are not affected.
+<Badge type="warning" text="Changed in v6.0.10" /> When the call is made by the subscriber themself (`Access=subscriber`, the session `subscriber.login` opens), `subscriber.update` only lets the subscriber withdraw consent: `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. Setting `Subscribed` or `Opt-In Pending`, or sending any `BounceType` or `EmailAddress`, answers `ErrorCode 12` and changes nothing, because it would confirm a double opt-in without the confirmation link, lift a suppression, or carry the confirmed status onto an address that never confirmed (issues #4460 and #4466). `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for a subscriber session. Profile edits that send only custom fields work as before. Calls made with the account's API key or session, and admin calls, are not affected.
 :::
 
 ::: code-group
@@ -1756,7 +1756,7 @@ curl -X POST https://example.com/api.php \
 9: Custom field value is not unique
 10: Invalid custom field value
 11: Unknown custom field ID(s) - ErrorCustomFieldIDs lists the invalid IDs
-12: Not allowed for a subscriber session (SubscriptionStatus other than Unsubscribed or Opt-Out Pending, or any BounceType)
+12: Not allowed for a subscriber session (SubscriptionStatus other than Unsubscribed or Opt-Out Pending, any BounceType, or any EmailAddress)
 8001: A sms.invalid address was supplied as EmailAddress. Use SMSPhoneNumber instead
 8002: Invalid SMSPhoneNumber (not E.164 or convertible to it, or outside 8 to 15 digits)
 8003: The list has no mobile phone number field configured in its SMS settings

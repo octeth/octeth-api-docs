@@ -34,7 +34,7 @@ A `subscriber.optin` call to `api.php` now needs a credential (issue #4457). A c
 
 ### A subscriber session can no longer subscribe itself with `subscriber.update`
 
-A `subscriber.update` call made by the subscriber themself (`Access=subscriber`, after `subscriber.login`) may now only withdraw consent (issue #4460). `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. `Subscribed`, `Opt-In Pending` and any `BounceType` answer `ErrorCode 12` and change nothing. `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for such a call, which records the request's address and time. The subscriber area's profile page, which sends only custom fields, is unaffected, and so are calls made with the account's API key or session and admin calls.
+A `subscriber.update` call made by the subscriber themself (`Access=subscriber`, after `subscriber.login`) may now only withdraw consent (issue #4460). `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. `Subscribed`, `Opt-In Pending` and any `BounceType` answer `ErrorCode 12` and change nothing. A non-empty `EmailAddress` is refused the same way (issue #4466): a subscriber session cannot change the address of its own record, because the confirmed status would carry over to an address that never confirmed. `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for such a call, which records the request's address and time. The subscriber area's profile page, which sends only custom fields, is unaffected, and so are calls made with the account's API key or session and admin calls.
 
 ### The old user area redirects to the new user interface
 
