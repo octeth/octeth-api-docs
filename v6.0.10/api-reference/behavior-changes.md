@@ -28,6 +28,10 @@ A `subscriber.subscribe` call to `api.php` without a credential now gets the pro
 
 Calls authenticated with the account's API key or session are not affected when that account owns every list in `ListID`, nor are calls with the admin API key. A server that forwards many visitors' sign-ups to `api.php` sends them all from one address, so authenticate those calls with the account's API key, or raise `SUBSCRIBE_RATE_LIMIT_PER_IP` and `SUBSCRIBE_RATE_LIMIT_PER_IP_PER_LIST` (0 turns a budget off). Subscribe requests sent by email and incoming subscription webhooks are not affected.
 
+### Anonymous `subscriber.optin` calls are refused
+
+A `subscriber.optin` call to `api.php` now needs a credential (issue #4457). A call with no user API key or session, no admin credential and no internal signature answers HTTP 401 with `ErrorCode 99998` and changes nothing. A user may only confirm or reject pending subscribers on lists they own, and another account's list answers `ErrorCode 4`, the same as an unknown list. The confirmation and reject links in opt-in emails (`oc.php?p=...`) keep working unchanged. `opt_confirm.php` no longer accepts plain `ListID`, `SubscriberID` and `Mode` parameters or a base64 `p` value: Octeth never sent those link forms, and such a request now shows the error page. A team member now needs the `Audience.Manage` permission to call `subscriber.optin`.
+
 ### The old user area redirects to the new user interface
 
 Every page of the old user area at `/app/user/` now answers a permanent redirect (HTTP 301) to the new user interface (issue #4380). A page with a direct equivalent, such as a campaign report or a list's subscribers, opens that page. Anything else opens the new interface's landing page. The site root `index.php` redirects to the new interface too. Two paths stay where they are: `/app/user/css`, which the subscriber area and email previews load, and `/app/user/logout/`. Plugin pages under `/app/<plugin>/`, plugin webhooks and plugin metrics endpoints are not redirected.

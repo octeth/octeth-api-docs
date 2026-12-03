@@ -2402,8 +2402,11 @@ curl -X POST https://example.com/api.php \
 
 <Badge type="info" text="POST" /> `/api.php`
 
+Confirms or rejects one subscriber whose status is `Opt-In Pending` on a double opt-in list. `Confirm` subscribes them and runs the list's subscription auto responders, web services and opt-in behaviors. `Reject` deletes the pending subscriber.
+
 ::: tip API Usage Notes
-- No authentication required
+- Authentication required: User API Key or session (the list must belong to the user), or an admin credential
+- The confirmation links in opt-in emails (`oc.php`) do not call this endpoint over HTTP and need no credential
 - Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
 :::
 
@@ -2412,35 +2415,43 @@ curl -X POST https://example.com/api.php \
 | Parameter | Type   | Required | Description                           |
 |-----------|--------|----------|---------------------------------------|
 | Command   | String | Yes      | API command: `subscriber.optin`       |
+| SessionID | String | No       | Session ID obtained from login        |
+| APIKey    | String | No       | API key for authentication            |
 | ListID    | Integer| Yes      | ID of the subscriber list             |
-| SubscriberID | Integer | Yes   | ID of the subscriber                  |
-| ConfirmationCode | String | Yes | Opt-in confirmation code            |
+| SubscriberID | Integer | Yes   | ID of the pending subscriber          |
+| Mode      | String | Yes      | `Confirm` or `Reject`                 |
 
 ::: code-group
 
 ```bash [Example Request]
 curl -X POST https://example.com/api.php \
-  -H "Content-Type: application/json" \
-  -d '{
-    "Command": "subscriber.optin",
-    "ListID": 123,
-    "SubscriberID": 456,
-    "ConfirmationCode": "abc123def456"
-  }'
+  -d 'Command=subscriber.optin' \
+  -d 'ResponseFormat=JSON' \
+  -d 'APIKey=your-api-key' \
+  -d 'ListID=123' \
+  -d 'SubscriberID=456' \
+  -d 'Mode=Confirm'
 ```
 
 ```json [Success Response]
 {
   "Success": true,
   "ErrorCode": 0,
-  "RedirectURL": "https://example.com/welcome"
+  "ProcessedMode": "Confirm",
+  "RedirectURL": "https://example.com/welcome",
+  "Subscriber": {
+    "SubscriberID": "456",
+    "EmailAddress": "jane@example.com",
+    "SubscriptionStatus": "Subscribed"
+  }
 }
 ```
 
 ```json [Error Response]
 {
   "Success": false,
-  "ErrorCode": 1
+  "ProcessedMode": "Confirm",
+  "ErrorCode": 8
 }
 ```
 
@@ -2448,12 +2459,19 @@ curl -X POST https://example.com/api.php \
 0: Success
 1: Missing ListID parameter
 2: Missing SubscriberID parameter
-3: Missing ConfirmationCode parameter
-4: Invalid confirmation code
-5: Subscriber not found
+3: Missing Mode parameter
+4: List not found, or it does not belong to the authenticated user
+5: List owner not found
+6: Subscriber not found in the list
+7: Mode is not Confirm or Reject
+8: Subscriber is not Opt-In Pending
+9: No credential and no valid confirmation token (in-process callers only)
+99998: No credential on an api.php request (HTTP 401)
 ```
 
 :::
+
+`RedirectURL` is the list's confirmed-page URL for `Confirm` and empty for `Reject`. `Subscriber` is the subscriber row after the change, and is empty after `Reject`.
 
 ## Tag a Subscriber
 
