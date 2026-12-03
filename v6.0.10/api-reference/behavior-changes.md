@@ -36,9 +36,9 @@ A `subscriber.optin` call to `api.php` now needs a credential (issue #4457). A c
 
 A `subscriber.update` call made by the subscriber themself (`Access=subscriber`, after `subscriber.login`) may now only withdraw consent (issue #4460). `SubscriptionStatus` may be `Unsubscribed` or `Opt-Out Pending`. `Subscribed`, `Opt-In Pending` and any `BounceType` answer `ErrorCode 12` and change nothing. A non-empty `EmailAddress` is refused the same way (issue #4466): a subscriber session cannot change the address of its own record, because the confirmed status would carry over to an address that never confirmed. `UnsubscriptionIP` and `UnsubscriptionDate` are ignored for such a call, which records the request's address and time. The subscriber area's profile page, which sends only custom fields, is unaffected, and so are calls made with the account's API key or session and admin calls.
 
-### `Access` must be one of the command's own authentication types
+### `subscriber.get`, `subscriber.get.activity` and `subscriber.update` refuse admin access
 
-A command that accepts more than one kind of caller (a user and an admin, or a user and a subscriber) lets the request choose one with the `Access` parameter. Octeth now refuses a request whose `Access` is not one the command accepts (issue #4474). Such a call answers `ErrorCode 99998` and runs nothing. A request without `Access` behaves as before, and so do commands that accept one kind of caller only. One integration can notice it: `subscriber.get`, `subscriber.get.activity` and `subscriber.update` accept a user or a subscriber, so a call with `Access=admin`, or an admin session call to them through `api.php` with no `Access`, is now refused. Call them with the account's API key or session instead.
+`subscriber.get`, `subscriber.get.activity` and `subscriber.update` now refuse `Access=admin`, and refuse an admin session call through `api.php` that names no `Access`. Call them with the account's API key or session instead.
 
 ### The old user area redirects to the new user interface
 
