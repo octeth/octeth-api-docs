@@ -198,7 +198,7 @@ curl -X POST https://example.com/api/v1/subscriber.create \
 <Badge type="info" text="POST" /> `/api.php`
 
 ::: tip API Usage Notes
-- No authentication required
+- No authentication required. <Badge type="warning" text="Changed in v6.0.10" /> An anonymous call over HTTP is rate limited and, for a list that requires it, Turnstile checked (see below)
 - Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
 :::
 
@@ -215,8 +215,15 @@ curl -X POST https://example.com/api/v1/subscriber.create \
 | Source    | String | No       | Acquisition source bucket persisted on the subscriber row. Possible values: `CSVImport`, `API`, `Webhook`, `Manual`, `Other`, `Unknown`. Defaults to `API` for this endpoint. Anything outside this set is coerced to `Unknown`. |
 | SourceRef | String | No       | Optional free-text source reference (e.g., a custom label or integration id). Truncated server-side to 64 characters. |
 | UpdateIfUnsubscribed | Boolean | No | <Badge type="tip" text="New in v6.0.6" /> When `true`, an email address that has **unsubscribed** from the list is subscribed again: its status returns to `Subscribed` (or `Opt-In Pending` on a double opt-in list, which sends the confirmation email) and its list suppression entry is deleted. Defaults to `false`, which refuses the call with `ErrorCode 12` and changes nothing. Pass `true` only when you hold fresh consent from the contact. Applies to the first list in `ListID`; the other lists never re-subscribe an unsubscribed address. |
+| cf-turnstile-response | String | No | <Badge type="tip" text="New in v6.0.10" /> The Cloudflare Turnstile token from a widget on your sign-up page. Required for an anonymous call when any list in `ListID` has `PublicSubscribeTurnstile` on and the operator set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without a token Cloudflare accepts, the call is refused with HTTP 403 and `ErrorCode 16`. |
 
 <Badge type="warning" text="Changed in v6.0.6" /> **Email verification at signup:** when the list (or any list in a comma-separated `ListID`) has `VerifyOnSubscribe` on (see [`list.verification.settings.update`](/v6.0.10/api-reference/email-verification#update-a-list-s-verification-settings)) and email verification is available to the list owner, a new address is checked before it is added and costs the owner one verification credit. An address whose result is in the list's reject set is refused with `ErrorCode` 101 and is not added. `Verification` carries the result group, the risky reasons and a suggested correction (`DidYouMean`, empty when there is none), so a form can ask "Did you mean ...?". An address already on the list (for a comma-separated `ListID`, already on the first list or on every list that checks) is not checked again. When the check cannot run (it times out, verification is unavailable, the owner has no credits or the list reached its daily cap) the address is added as usual. Lists without the setting behave exactly as before.
+
+::: danger Anonymous calls are rate limited and can require Turnstile
+<Badge type="warning" text="Changed in v6.0.10" /> A call to `api.php` without a credential now gets the same protection as the public sign-up form (`subscribe.php`). Each client address has two budgets, shared with the form: by default 30 calls to any list and 10 calls to one list in 10 minutes (`SUBSCRIBE_RATE_LIMIT_PER_IP`, `SUBSCRIBE_RATE_LIMIT_PER_IP_PER_LIST`, `SUBSCRIBE_RATE_LIMIT_WINDOW_SECONDS`). A call over either is refused with HTTP 429, a `Retry-After` header and `ErrorCode 15`. When any list in `ListID` has `PublicSubscribeTurnstile` on, the call must send a valid `cf-turnstile-response` token, or it is refused with HTTP 403 and `ErrorCode 16`. Nothing is written and no email is sent for a refused call.
+
+The limits use the address Octeth sees the request come from, not the `IPAddress` parameter. A call authenticated with the account's `APIKey` or session is not limited or challenged when that account owns every list in `ListID`, and neither is a call with the admin API key. If your server forwards sign-ups from many visitors to this endpoint, authenticate those calls with the account's API key, or ask the operator to raise the limits. See [API Behavior Changes in v6.0.10](/v6.0.10/api-reference/behavior-changes#anonymous-subscriber-subscribe-calls-are-rate-limited-and-turnstile-checked).
+:::
 
 ::: danger Unsubscribed contacts are no longer re-subscribed by default
 <Badge type="warning" text="Changed in v6.0.6" /> Before v6.0.6 this endpoint always re-subscribed an address that had unsubscribed from the list, deleted its list suppression entry and answered exactly as for a new subscription. A contact sync could therefore undo every opt-out it touched. The call is now refused with `ErrorCode 12` and `PreviousSubscriptionStatus: "Unsubscribed"`, and the subscriber row and its suppression entry are left as they were. To keep the old behaviour for a contact who has asked to subscribe again, send `UpdateIfUnsubscribed=true`. See [API Behavior Changes in v6.0.6](/v6.0.10/api-reference/behavior-changes#subscriber-subscribe-no-longer-re-subscribes-an-unsubscribed-contact).
@@ -317,6 +324,22 @@ curl -X POST https://example.com/api.php \
 }
 ```
 
+```json [Error Response (rate limited, HTTP 429)]
+{
+  "Success": false,
+  "ErrorCode": 15,
+  "ErrorText": "Too many subscription requests from this address. Try again later."
+}
+```
+
+```json [Error Response (Turnstile, HTTP 403)]
+{
+  "Success": false,
+  "ErrorCode": 16,
+  "ErrorText": "This list requires a valid Cloudflare Turnstile token in the cf-turnstile-response parameter."
+}
+```
+
 ```json [Rejected by Email Verification]
 {
   "Success": false,
@@ -370,6 +393,10 @@ curl -X POST https://example.com/api.php \
     list, nothing changed
 14: ListID holds more distinct lists than
     SUBSCRIBE_MAX_LISTS_PER_REQUEST allows (default 10), nothing changed
+15: Too many anonymous calls from this client address (HTTP 429,
+    Retry-After header), nothing changed
+16: A list in ListID requires Cloudflare Turnstile and the call has no
+    valid cf-turnstile-response token (HTTP 403), nothing changed
 101: The email address was refused by email verification (Verification
      is returned) or by a plugin's own check
 ```
