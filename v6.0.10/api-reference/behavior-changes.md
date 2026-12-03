@@ -139,7 +139,7 @@ To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-
 
 ### `campaign.get` reads only the integer form of `CampaignID`
 
-`campaign.get` and `campaign.recipients.get` now read `CampaignID` as an integer (issue #4478). A plain id such as `1170` returns the same campaign as before, and a non-numeric value still returns `ErrorCode 2`. A numeric string in another form, such as `117e1`, `1170.0` or ` 1170`, used to reach the database as written and could name a different campaign from the one the request was checked against. It is now read as its integer value. `admin.campaign.details` returns its campaign data, velocity, queue status and batch summary for the same campaign id, and a sub-admin limited to some user groups never receives a campaign outside them.
+`campaign.get` and `campaign.recipients.get` now read `CampaignID` as an integer. A plain id such as `1170` returns the same campaign as before, and a non-numeric value still returns `ErrorCode 2`. Send `CampaignID` as a plain integer.
 
 ## Upgrade checklist
 
