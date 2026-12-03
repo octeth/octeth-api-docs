@@ -46,8 +46,9 @@ Error codes can be single values or arrays:
 | Code | HTTP | Description | Fix |
 |------|------|-------------|-----|
 | 100017 | 400 | A parameter that takes a single value was sent as an array or object, for example `Password[]=x` or a JSON array. `ErrorText` names the parameter: "Parameter 'password' must be a single value, not an array." | Send the parameter as a single value. For a list, use the format the command documents (usually a comma-separated string) |
+| 100018 | 400 | Returned only when the operator sets `API_ARRAY_ELEMENT_CHECK=enforce`. A list parameter whose elements have a declared type holds a wrong element or a nested array, for example `UserIDs[]=abc`. `ErrorText` names the parameter: "Parameter 'userids' must be a list of whole numbers." | Send only the element type the command documents, for example positive user IDs |
 
-The check runs on every command before the credentials are checked. Parameters that a command documents as a list or a structure accept one as before. An operator can switch the refusal to logging only with `API_SCALAR_PARAMETER_CHECK=log` in `.oempro_env`.
+The check runs on every command before the credentials are checked. Parameters that a command documents as a list or a structure accept one as before. An operator can switch the refusal to logging only with `API_SCALAR_PARAMETER_CHECK=log` in `.oempro_env`. ErrorCode 100018 is off by default: with `API_ARRAY_ELEMENT_CHECK=log`, a request with a wrong list element is answered by the command itself, as before.
 
 ### AI Agent Key Errors
 

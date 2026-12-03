@@ -177,6 +177,14 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
    `API_SCALAR_PARAMETER_CHECK` decides what `api.php` does when a request sends an array or an object for a parameter that takes a single value, for example `Password[]=x` on `User.Update`. With `enforce`, the request is refused with HTTP 400 and `ErrorCode` 100017, and the error names the parameter. With `log`, the request goes through and a warning naming the command and the parameter is written to the application log. Parameters meant to take a list or a structure, such as `Tags`, journey actions and custom field options, are declared per command and still accept one, so only requests that send the wrong shape are affected. The default is `enforce`, and an empty or unknown value also means `enforce`, so an upgraded installation refuses these requests with no change to `.oempro_env`. Set `log` only if an integration sends an array for a parameter that should accept one, and report that parameter so it can be declared. See [API behavior changes](../api-reference/behavior-changes) (octeth/oempro#2954).
 
+   **API array element check** <Badge type="tip" text="New in v6.0.10" />
+
+   ```bash
+   API_ARRAY_ELEMENT_CHECK=log              # log (default) or enforce
+   ```
+
+   Some list parameters also declare what their elements must be. For example, `UserIDs` on `Admin.Users.PasswordReset.Force`, `Users.Usage.Get` and the SMS gateway commands must hold whole numbers. `API_ARRAY_ELEMENT_CHECK` decides what `api.php` does when a request sends such a list with a wrong element, for example `UserIDs[]=abc`, or with a nested array. With `log`, the request goes through unchanged, the command answers as it always has, and a warning naming the command, the parameter and the expected type is written to the application log. With `enforce`, the request is refused with HTTP 400 and `ErrorCode` 100018 before credentials are checked, and the error names the parameter. `API_SCALAR_PARAMETER_CHECK=log` also turns the refusal off. The default is `log`, and an empty or unknown value also means `log`, so an upgraded installation behaves exactly as before. Check the application log for these warnings before switching to `enforce` (octeth/oempro#4440).
+
 5. **Session Management**
    ```bash
    SESSION_LIFETIME_DAYS=30                 # Session validity in whole days
