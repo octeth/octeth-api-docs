@@ -1227,6 +1227,10 @@ Every request counts, not only failed ones, because each one that matches a user
 `EnforceResetSetting` is opt-in so that an integration which handles password resets for an operator (an SSO or shop reset page using `CustomResetLink`) keeps working when the operator turns the user-area reset off. The new user interface always sends it. The refusal `{"Success": false, "ErrorCode": 4, "ErrorText": "Password reset is disabled for user accounts"}` is checked before the email address is looked up, so it is the same for every address, and it does not count toward the reminder limit. `Admin.PasswordRemind` is not affected.
 :::
 
+::: tip Changed in v6.0.10 (#3592)
+Without `CustomResetLink`, the reset email links to the new user interface's reset page, `<APP_URL>/user/reset-password/account?token=<token>` (the prefix follows `UI_CUSTOMER_PREFIX`), and `PasswordResetLink` returns that address when `ReturnParams` is set. The previous default, `/app/user/reset_password.php?reset=<token>`, opened no page. The token and its one-hour lifetime are unchanged. A link of the old form sent before the upgrade opens the Forgot password page, where a new email can be requested.
+:::
+
 ::: code-group
 
 ```bash [Example Request]
