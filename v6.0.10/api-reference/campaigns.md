@@ -1976,7 +1976,7 @@ curl -X GET "https://example.com/api/v1/campaign.activity.export?Command=campaig
 - v1 REST alias: `GET /api/v1/campaign.linkclicks.get`. Legacy access via `/api.php` is also supported
 :::
 
-Returns the per-link click ranking ("most clicked links") of a sent campaign, or the per-subscriber click breakdown ("who clicked"), depending on `GroupBy`. Results are ordered by click count (descending) and paginated. Automated/bot clicks are excluded (`IsAutomated=0`), so the numbers match the bundled campaign report. Access is owner-scoped; admins (via Admin API Key) may read any campaign.
+Returns the per-link click ranking ("most clicked links") of a sent campaign, or the per-subscriber click breakdown ("who clicked"), depending on `GroupBy`. Results are ordered by click count (descending) and paginated. Automated/bot clicks are excluded (`IsAutomated=0`), so the numbers match the bundled campaign report. Access is owner-scoped. Admins (via Admin API Key) may read any campaign, and a sub-admin limited to some user groups only the campaigns of accounts in those groups.
 
 **Request Body Parameters:**
 

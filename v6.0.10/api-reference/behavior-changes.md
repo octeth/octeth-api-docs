@@ -133,6 +133,10 @@ The nine SMS worker programs now run on `/usr/bin/php8.4` instead of `/usr/bin/p
 
 To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-processes/oempro.conf` with the line in the table, then run `docker exec oempro_supervisor supervisorctl reread` and `docker exec oempro_supervisor supervisorctl update <program>`. An upgrade replaces `oempro.conf`, so repeat the rollback after each upgrade until the cause is fixed.
 
+### Restricted sub-admins are held to their user groups on campaign reports and `user.snapshot`
+
+`campaign.recipients.get`, `campaign.linkclicks.get`, `campaign.recipients.activity.get`, `campaign.abtest.get`, `email.smtp.render` and `user.snapshot` now apply a sub-admin's allowed user groups when called with admin access (issue #4475). A sub-admin limited to some user groups gets the same answer for a campaign or account outside them as for one that does not exist: `ErrorCode 3` on the four campaign commands, an error with code `1` ("Invalid UserID parameter") on `email.smtp.render`, and `ErrorCode 5` on `user.snapshot`. The master admin API key, admins without a group limit and user calls see no change.
+
 ## Upgrade checklist
 
 - If your website hosts a sign-in form that posts to `/app/user/`, test it after the upgrade. It keeps working, but a two-factor account now finishes signing in on the new interface, and the form's `RedirectURL` is no longer followed.
