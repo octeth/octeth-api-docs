@@ -1929,7 +1929,28 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     Introduced in v6.0.6 (issue #4006).
 
-60. **List Sync Allowed Hosts**
+60. **Public Subscribe Bot Protection**
+
+    ```bash
+    SUBSCRIBE_RATE_LIMIT_PER_IP=30             # Most subscribe.php posts one client address may make to any list per window (default: 30, 0 disables)
+    SUBSCRIBE_RATE_LIMIT_PER_IP_PER_LIST=10    # Most subscribe.php posts one client address may make to one list per window (default: 10, 0 disables)
+    SUBSCRIBE_RATE_LIMIT_WINDOW_SECONDS=600    # Window of both budgets in seconds (default: 600)
+    SUBSCRIBE_MIN_FILL_SECONDS=3               # Fastest a guarded form may be submitted after it loads (default: 3, 0 disables the timing check)
+    TURNSTILE_SITE_KEY=                        # Cloudflare Turnstile site key for public subscription forms (default: empty)
+    TURNSTILE_SECRET_KEY=                      # Cloudflare Turnstile secret key, used only on the server (default: empty)
+    ```
+
+    The public subscription form (`subscribe.php`) needs no login, so these settings keep bots from filling lists.
+
+    - **Rate limits.** Every post counts against one budget per client address across all lists and one per address for each list it targets, in a fixed window kept in Redis. A post over either budget is refused with HTTP 429 and the generic error page. There is deliberately no budget shared by every visitor of a list, so a bot cannot use up a list's budget and lock real visitors out. If Redis cannot be reached, posts are allowed. The `subscriber.subscribe` API command called over HTTP is not affected. Behind a CDN or proxy, set `TRUSTED_PROXIES` (or `TRUST_CLOUDFLARE_CONNECTING_IP`) so the budgets count real visitors rather than edge addresses.
+    - **Honeypot and fill time.** Forms built by the subscription form generator carry a guard marker, an invisible honeypot field and a script that records how long the form was open. A marked post that fills the honeypot, or arrives sooner than `SUBSCRIBE_MIN_FILL_SECONDS` (or without the fill time, which means the script did not run), is dropped silently: the visitor sees the normal success page and nothing is written. Drops are counted per list and day in Redis for 90 days. Forms without the marker, such as forms pasted before v6.0.10 or built by hand, are not checked.
+    - **Cloudflare Turnstile.** Set both keys from your Cloudflare dashboard to make the challenge available. A list turns it on with `list.update` `PublicSubscribeTurnstile=true`. The generated form then shows the widget, and a post to any list that has it on without a token Cloudflare accepts is refused. If Cloudflare cannot be reached the post is refused. A list that has the setting on while either key is empty is not challenged, and a warning is logged.
+
+    Read on every web request, so a change applies at once.
+
+    Introduced in v6.0.10 (issue #3961).
+
+61. **List Sync Allowed Hosts**
 
     ```bash
     LIST_SYNC_ALLOWED_HOSTS=        # Private hosts a list sync may connect to: host names, IPs or CIDRs, comma-separated (default: empty)
@@ -1947,7 +1968,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     Introduced in v6.0.8 (issue #4106).
 
-61. **Outbound TLS Certificate Verification**
+62. **Outbound TLS Certificate Verification**
 
     ```bash
     OUTBOUND_TLS_VERIFY=enforce     # enforce, warn or off (default: enforce)

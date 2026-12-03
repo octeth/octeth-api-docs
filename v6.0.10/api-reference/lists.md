@@ -259,6 +259,7 @@ curl -X POST https://example.com/api.php \
 | OptOutUnsubscribeFrom                           | Integer | No       | List ID to unsubscribe from on unsubscription                |
 | OptInSubscribeTo                                | Integer | No       | List ID to subscribe to on subscription                      |
 | OptInUnsubscribeFrom                            | Integer | No       | List ID to unsubscribe from on subscription                  |
+| PublicSubscribeTurnstile                        | Boolean | No       | <Badge type="tip" text="New in v6.0.10" /> `true` turns the Cloudflare Turnstile challenge on for this list's public subscription form, `false` turns it off (default off). It takes effect only when the operator set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: the form generator then adds the widget, and `subscribe.php` refuses a post without a valid token. Omit it to leave the setting unchanged. `list.get` returns it as `PublicSubscribeTurnstile` (`0` or `1`) |
 | Options                                         | Object  | No       | Additional list options (JSON object). Supported keys: `DoNotSendEmailCampaignIfRecipientIsEnrolledInJourneyOrAutoresponder` (Boolean), `PlainEmailHeader` (String), `PlainEmailFooter` (String), `HTMLEmailHeader` (String), `HTMLEmailFooter` (String), `ClickBankINS` (Object — see below). Inner keys are matched case-insensitively, but values are always persisted under the canonical CamelCase keys shown here. Partial updates merge with the row's existing Options — keys you don't include in the payload are preserved. Email header/footer options override user-level settings for emails sent to this list. |
 | Options.ClickBankINS                            | Object  | No       | ClickBank INS (Instant Notification Service) integration config for this list (#1897). Supported sub-keys: `Enabled` (Boolean), `SecretKey` (String — exactly 8 chars, or sentinel `__unchanged__` to preserve the existing encrypted secret, or empty string to clear), `TriggerAutomation` (Boolean — fires autoresponders/journeys/web-service hooks on ClickBank-sourced subscribers), `TransactionTypeActions` (Object — map of ClickBank txn type to action; allowed types: `SALE`, `BILL`, `RFND`, `CGBK`, `INSF`, `CANCEL-REBILL`, `UNCANCEL-REBILL`, `TEST`; allowed actions: `subscribe`, `unsubscribe`, `ignore`), `FieldMapping` (Object — map of ClickBank source field to target; each entry is `{ "type": "builtin", "target": "EmailAddress" }` for the email built-in or `{ "type": "customfield", "target": <CustomFieldID> }` for a per-list custom field; allowed source keys: `email`, `firstName`, `lastName`, `receipt`, `productTitle`, `itemNo`, `accountAmount`, `currency`, `phone`, `country`, `city`, `state`, `zip`, `address`, `affiliate`, `transactionType`, `lastTransactionAt`). The secret is encrypted at rest via the Crypto class and never returned by `list.get` (use `__unchanged__` on update to keep the existing value). |
 
@@ -318,6 +319,7 @@ curl -X POST https://example.com/api.php \
 23: Invalid subscriber list id for <FieldName> (v6.0.0)
 24: Invalid email id for <FieldName> (v6.0.0)
 25: SenderEmailAddress is on the administrator's forbidden From addresses list. The list is not changed. Sending back the address the list already stores is not refused. Added in v6.0.2
+26: Invalid PublicSubscribeTurnstile value (use true or false), or the database migration that adds it has not run yet. Added in v6.0.10
 ```
 
 ::: danger Behavior change (v6.0.0): the behaviour columns are validated
@@ -1763,6 +1765,10 @@ This endpoint is deprecated and will be removed in a future Octeth release. Mode
 | EmailAddressString      | String  | No       | Label text for email address field                       |
 | SubscribeButtonString   | String  | No       | Text for subscribe button                                |
 | HTMLSpecialChars        | String  | No       | Apply htmlspecialchars encoding (default: "true")        |
+
+::: info Bot protection markup (v6.0.10)
+Since v6.0.10 the generated form also carries a hidden `FormValue_Guard` marker, an off-screen honeypot input `FormValue_Website`, a hidden `FormValue_FillMs` field and a short inline script that records how long the form was open. When the list has `PublicSubscribeTurnstile` on and the operator configured Turnstile keys, it also carries the Cloudflare Turnstile widget and its script. `subscribe.php` drops a post that carries the marker and fills the honeypot or arrives sooner than `SUBSCRIBE_MIN_FILL_SECONDS`: the visitor sees the normal success page and nothing is written. Keep these lines when you paste or restyle the form. A form generated before v6.0.10 has no marker and is not checked, so it keeps working. Every post to `subscribe.php` is also rate limited per client address, see `SUBSCRIBE_RATE_LIMIT_PER_IP` in the configuration reference.
+:::
 
 ::: code-group
 
