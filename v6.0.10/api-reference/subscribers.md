@@ -930,7 +930,7 @@ curl -X POST https://example.com/api.php \
 | RulesJSON | Array  | Yes      | JSON rules for filtering subscribers  |
 | RulesOperator | String | Yes   | Rules operator: and, or               |
 | ExportFormat | String | Yes   | Export format: `csv`, `tab` (tab-separated), `xml` or `json`. <Badge type="tip" text="New in v6.0.10" /> `tab` and `xml` are accepted |
-| FieldsToExport | Array | Yes  | Array of field names to export        |
+| FieldsToExport | Array | Yes  | Array of field names to export. Each element must be a string (v6.0.10) |
 | Target    | String | No       | What to export: Active, Suppressed, Unsubscribed, Soft bounced, Hard bounced, a segment ID, or empty. See "Choosing what to export" below |
 
 **Choosing what to export:**
@@ -987,6 +987,7 @@ curl -X POST https://example.com/api/v1/subscribers.export \
 10: List not found
 11: Target must be valid status or segment ID
 12: Segment not found
+13: FieldsToExport must be a list of field names (v6.0.10)
 ```
 
 :::

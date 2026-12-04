@@ -2071,9 +2071,15 @@ Configures Supervisor, the process control system that manages background worker
 
 **Configuration:**
 ```bash
-SUPERVISOR_USERNAME=oempro         # Supervisor web interface username
-SUPERVISOR_PASSWORD=password       # Supervisor web interface password
+SUPERVISOR_USERNAME=oempro                              # Supervisor web interface username
+SUPERVISOR_PASSWORD=password                            # Supervisor web interface password
+OEMPRO_PHP_BIN_EXPORTS=/usr/bin/php8.4                  # PHP binary of the export worker
+OEMPRO_PHP_BIN_VERIFICATION=/usr/bin/php8.4             # PHP binary of the email verification worker
+OEMPRO_PHP_BIN_SENDER_DOMAIN_VERIFIER=/usr/bin/php8.4   # PHP binary of the sender domain verifier
+OEMPRO_PHP_BIN_WEBHOOKS_WORKER=/usr/bin/php8.4          # PHP binary of the webhooks worker
 ```
+
+**Worker PHP binaries (`OEMPRO_PHP_BIN_*`).** Workers that moved to PHP 8.4 read their PHP binary from these settings. Allowed values are `/usr/bin/php8.4` (the default) and `/usr/bin/php5.6`. Set one to `/usr/bin/php5.6` to keep that worker on PHP 5.6, for example while an enabled plugin fails the PHP 8.4 check, then recreate the container with `docker compose up -d --force-recreate oempro_supervisor`. An upgrade keeps your values and adds any missing setting with the default. A missing, empty or unrecognised value runs `/usr/bin/php8.4`, and the container log prints a warning for an unrecognised one.
 
 ### Laravel Backend: `system/.env`
 

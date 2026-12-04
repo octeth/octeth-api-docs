@@ -133,6 +133,27 @@ The nine SMS worker programs now run on `/usr/bin/php8.4` instead of `/usr/bin/p
 
 To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-processes/oempro.conf` with the line in the table, then run `docker exec oempro_supervisor supervisorctl reread` and `docker exec oempro_supervisor supervisorctl update <program>`. An upgrade replaces `oempro.conf`, so repeat the rollback after each upgrade until the cause is fixed.
 
+### The export, verification, sender domain verifier and webhooks workers run on PHP 8.4
+
+Four back-office worker programs now run on PHP 8.4 instead of PHP 5.6 (issue #4373, part of #4364). Exports, email verification runs, sender domain checks and webhook deliveries give the same results as on PHP 5.6: the export files and webhook bodies are byte-identical. The API and the classic interface still run on PHP 5.6. The workers load your enabled plugins, so plugin code they run now runs on PHP 8.4 too.
+
+Each program's binary is now a setting in `.oempro_supervisor_env`, so a rollback survives later upgrades:
+
+| Program in `oempro.conf` | Script | Setting in `.oempro_supervisor_env` |
+|---|---|---|
+| `oempro_exports` | `cli/export_worker.php` | `OEMPRO_PHP_BIN_EXPORTS` |
+| `oempro_verification` | `cli/verification_worker.php` | `OEMPRO_PHP_BIN_VERIFICATION` |
+| `oempro_sender_domain_verifier` | `cli/sender_domain_verifier.php` | `OEMPRO_PHP_BIN_SENDER_DOMAIN_VERIFIER` |
+| `oempro_webhooks_worker` | `cli/webhooks_worker.php` | `OEMPRO_PHP_BIN_WEBHOOKS_WORKER` |
+
+To roll a program back to PHP 5.6, set its setting to `/usr/bin/php5.6` in `.oempro_supervisor_env`, then recreate the container with `docker compose up -d --force-recreate oempro_supervisor` (`supervisorctl reread` alone does not pick up the change). The upgrade keeps the value, so the program stays on PHP 5.6 until you set it back to `/usr/bin/php8.4`. A missing or unrecognised value runs PHP 8.4, and the container log names it.
+
+### Two API commands refuse non-string values that stopped a PHP 8.4 worker
+
+`journey.actions.update` now refuses a Webhook action whose `WebhookSecurity` `Method`, `SecretKey` or `HeaderName` is not a string, Decision branches included, with error code 20. `subscribers.export.post` now refuses a `FieldsToExport` that is not a list of field names (a string, or a list with a non-string element) with error code 13. Both values were accepted before and broke the delivery later: on PHP 8.4 an array `HeaderName` stopped the webhooks worker and a non-string field stopped the export worker (issue #4373). A request with string values is unaffected, and an empty `FieldsToExport` still exports `EmailAddress`.
+
+A webhook queued from an action saved earlier with an array `HeaderName` is sent without the signature header, as on PHP 5.6. An export job saved earlier with a non-string field ends as `Failed` on PHP 8.4.
+
 ### Restricted sub-admins are held to their user groups on campaign reports and `user.snapshot`
 
 `campaign.recipients.get`, `campaign.linkclicks.get`, `campaign.recipients.activity.get`, `campaign.abtest.get`, `email.smtp.render` and `user.snapshot` now apply a sub-admin's allowed user groups when called with admin access (issue #4475). A sub-admin limited to some user groups gets the same answer for a campaign or account outside them as for one that does not exist: `ErrorCode 3` on the four campaign commands, an error with code `1` ("Invalid UserID parameter") on `email.smtp.render`, and `ErrorCode 5` on `user.snapshot`. The master admin API key, admins without a group limit and user calls see no change.
@@ -158,7 +179,7 @@ To roll a program back, replace its `command=` line in `_dockerfiles/supervisor-
 - If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
 - If a custom plugin template wraps a repeated `set_value()` call in `esc()` or `htmlspecialchars()`, remove the wrapper, or that copy shows double-encoded.
 - If you build an MCP client that registers itself at `/oauth/register`, either support Client ID Metadata Documents or ask the operator to set `MCP_DYNAMIC_REGISTRATION=on`.
-- If `ENABLED_PLUGINS` is not empty, check your plugins on PHP 8.4 right after upgrading (the PHP 8.4 extensions arrive with the upgraded image): `docker exec oempro_supervisor /usr/bin/php8.4 /var/www/html/cli/php84_plugin_smoke.php`. If a plugin fails, roll the nine SMS workers back to PHP 5.6 (see "The SMS workers run on PHP 8.4") until the plugin passes.
+- If `ENABLED_PLUGINS` is not empty, check your plugins on PHP 8.4 right after upgrading (the PHP 8.4 extensions arrive with the upgraded image): `docker exec oempro_supervisor /usr/bin/php8.4 /var/www/html/cli/php84_plugin_smoke.php`. If a plugin fails, roll the nine SMS workers back to PHP 5.6 (see "The SMS workers run on PHP 8.4"), and set the four `OEMPRO_PHP_BIN_*` settings in `.oempro_supervisor_env` to `/usr/bin/php5.6` and recreate `oempro_supervisor` (see "The export, verification, sender domain verifier and webhooks workers run on PHP 8.4"), until the plugin passes.
 ---
 
 Previous releases: [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)
