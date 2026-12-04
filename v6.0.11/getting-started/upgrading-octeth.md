@@ -213,7 +213,7 @@ Downgrading is not recommended and may cause database incompatibilities. Only us
 
 Continue with a package whose signature is missing, cannot be checked, or does not verify. From v6.0.10 on, such a package stops the upgrade unless you pass this option (see [Package signature](#package-signature)).
 
-Use it only in two cases: Octeth support sent you the package directly, or the installed release cannot run its signature check (for example `oempro_app` is not answering). First compare the zip's SHA-256 with the line `SHA-256 of oempro-rel-v6.0.11.zip` in the release's Upgrade Notes in the [changelog](/changelog), or with the one support sent:
+Use it only when the installed release cannot run its signature check (for example `oempro_app` is not answering). First compare the zip's SHA-256 with the line `SHA-256 of oempro-rel-v6.0.11.zip` in the release's Upgrade Notes in the [changelog](/changelog), or with the checksum shown for the release in the client area at [my.octeth.com](https://my.octeth.com/). These are the only valid references:
 
 ```bash
 sha256sum /opt/oempro-rel-v6.0.11.zip
@@ -277,7 +277,7 @@ If any check fails, the command stops and tells you what to fix before retrying.
 
 The upgrade command checks the release zip's signature with the version already installed, before it stops anything or reads anything else from the zip. A zip that was changed after it was built, or signed with a key your installation does not trust, stops the upgrade with the reason and changes nothing. Download the release again from the client area.
 
-A zip with no signature, or one the installed release cannot check (the check runs in `oempro_app`), also stops the upgrade from v6.0.10 on. The message says what to do: download the release again from the client area, compare the SHA-256 if Octeth support sent you the file, and only then re-run with [`--allow-unsigned`](#allow-an-unsigned-package).
+A zip with no signature, or one the installed release cannot check (the check runs in `oempro_app`), also stops the upgrade from v6.0.10 on. The message says what to do: download the release again from the client area, compare its SHA-256 with the changelog or the client area, and only then re-run with [`--allow-unsigned`](#allow-an-unsigned-package).
 
 The version already installed makes this decision, not the version you are installing. So the upgrade from v6.0.9 to v6.0.10 still only prints a warning for a zip with no signature, because v6.0.9 runs that check. Upgrades run from v6.0.10 or later, such as v6.0.10 to v6.0.11, stop instead. An installation older than v6.0.9 cannot check signatures at all, so compare the SHA-256 by hand (see [Verify the Download](#verify-the-download)).
 
