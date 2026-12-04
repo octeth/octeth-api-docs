@@ -211,7 +211,15 @@ Downgrading is not recommended and may cause database incompatibilities. Only us
 /opt/octeth/cli/octeth.sh upgrade /opt/oempro-rel-v6.0.10.zip --allow-unsigned
 ```
 
-Continue with a package whose signature is missing or does not verify. Use it only for a package Octeth support gave you directly, after comparing its SHA-256 with the one support sent.
+Continue with a package whose signature is missing, cannot be checked, or does not verify. From v6.0.10 on, such a package stops the upgrade unless you pass this option (see [Package signature](#package-signature)).
+
+Use it only in two cases: Octeth support sent you the package directly, or the installed release cannot run its signature check (for example `oempro_app` is not answering). First compare the zip's SHA-256 with the line `SHA-256 of oempro-rel-v6.0.10.zip` in the release's Upgrade Notes in the [changelog](/changelog), or with the one support sent:
+
+```bash
+sha256sum /opt/oempro-rel-v6.0.10.zip
+```
+
+Pass `--allow-unsigned` only when the two match. It applies to that one run: there is no setting that turns the check off for later upgrades. It works together with `--yes`.
 
 ### Set the License Key
 
@@ -269,7 +277,9 @@ If any check fails, the command stops and tells you what to fix before retrying.
 
 The upgrade command checks the release zip's signature with the version already installed, before it stops anything or reads anything else from the zip. A zip that was changed after it was built, or signed with a key your installation does not trust, stops the upgrade with the reason and changes nothing. Download the release again from the client area.
 
-On v6.0.9, a zip with no signature only prints a warning. From the next release on, it stops the upgrade unless you pass `--allow-unsigned`.
+A zip with no signature, or one the installed release cannot check (the check runs in `oempro_app`), also stops the upgrade from v6.0.10 on. The message says what to do: download the release again from the client area, compare the SHA-256 if Octeth support sent you the file, and only then re-run with [`--allow-unsigned`](#allow-an-unsigned-package).
+
+The version already installed makes this decision, not the version you are installing. So the upgrade from v6.0.9 to v6.0.10 still only prints a warning for a zip with no signature, because v6.0.9 runs that check. Upgrades run from v6.0.10 or later, such as v6.0.10 to v6.0.11, stop instead. An installation older than v6.0.9 cannot check signatures at all, so compare the SHA-256 by hand (see [Verify the Download](#verify-the-download)).
 
 ### Journey and Email Gateway tracking hosts
 
@@ -315,9 +325,9 @@ WHERE c.CampaignStatus = 'Ready' AND c.ScheduleType = 'Future'
            AND u.TimeZone IN ('(GMT-03:00) Greenland', '(GMT) Edinburgh', '(GMT+01:00) Bern', '(GMT+06:30) Rangoon')));
 ```
 
-### Release packages are signed
+### Upgrades from v6.0.10 refuse an unsigned package
 
-Every release zip, starting with v6.0.9, carries a signature, and upgrades from v6.0.9 to later versions check it before they use the package. The upgrade to v6.0.9 itself runs on your current version, which cannot check signatures yet, so compare the zip's SHA-256 with the changelog first (see [Verify the Download](#verify-the-download)).
+Release zips are signed from v6.0.9 on. From v6.0.10, the upgrade command stops when a zip carries no signature or its signature cannot be checked, where v6.0.9 only warned. A correctly downloaded release is not affected. This first applies to upgrades run from v6.0.10, such as v6.0.10 to v6.0.11: the upgrade to v6.0.10 runs on your current version, which only warns (v6.0.9) or cannot check signatures (older), so compare the zip's SHA-256 with the changelog first (see [Verify the Download](#verify-the-download)). If an upgrade stops for this reason, see [Allow an Unsigned Package](#allow-an-unsigned-package).
 
 ### The Docker socket is no longer mounted into oempro_system
 
