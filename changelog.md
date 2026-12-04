@@ -12,32 +12,76 @@ This document tracks the complete release history of Octeth, including new featu
 
 ### Release Summary
 
-Release in progress. Changelog will be updated upon release.
+Octeth v6.0.10 protects stored credentials at rest, gives staff tools to respond to a suspected account compromise, sends the old user area to the new interface, and brings email attachments, two-factor authentication and exports to the new interface. Public sign-up forms get bot protection and rate limits, and background workers move to a newer PHP runtime. It also contains security fixes, so upgrade as soon as possible. This release changes behavior on upgrade, so read the Upgrade Notes and the [API behavior changes in v6.0.10](/v6.0.10/api-reference/behavior-changes) before upgrading an installation that other systems call.
 
 ### New Features
 
-- (To be documented)
+- **Forced password reset** - Staff can require a new password from every account, from the accounts of one user group, from selected accounts, or from an account's team members. Until the password is changed, the account cannot sign in, including through Google and single sign-on (#4397, #4433, #4431)
+- **Security log** - A new staff security log records sign-ins, failed sign-ins, and password, two-factor authentication and API key changes (#4047)
+- **Two-factor authentication in the new interface** - Account owners turn two-factor authentication on and off from their profile in the new interface (#4382)
+- **Email attachments in the new interface** - The campaign and auto responder editors attach files to emails, and copying a campaign copies its attachments (#4383)
+- **Campaign activity export** - The campaign report exports its openers, clickers, forwarders, browser viewers, unsubscribers and bounced recipients (#4384)
+- **Subscriber export in the new interface** - Export a list with a choice of subscriber statuses, fields and file format, and download earlier exports from a new Exports tab (#4385)
+- **Bot protection for public sign-up forms** - Public subscription forms are rate limited per visitor and per list, catch automated posts with a hidden field and a minimum fill time, and can require a Cloudflare Turnstile challenge per list (#3961)
+- **The old user area opens the new interface** - Links, bookmarks and sign-ins that reach the old user area at `/app/user/` now land in the new interface, and single sign-on signs people in to the new interface (#4380, #3592, #3588)
 
 ### Enhancements
 
-- (To be documented)
+- **Background workers on a newer PHP runtime** - The SMS workers and the export, verification, sender domain verification and webhook workers run on PHP 8.4, with results identical to before (#4374, #4373)
+- **Smaller, verifiable runtime image** - The application image is about a third smaller and is published with a software bill of materials and build provenance (#4038)
+- **Fewer third-party components** - Unused server packages, error reporting libraries and about 40 MB of unused browser libraries are removed (#4039, #4040, #4041, #4042)
+- **No outside requests for avatars and fonts** - Gravatar images are off unless an operator turns them on, and the new interface serves its own fonts (#4043)
+- **API array parameter checks** - The API checks the elements of array parameters and logs a wrong type, with an option to refuse such requests (#4440)
+- **Faster AI assistant pages** - Assistant connections and their cleanup are faster on installations with many connections (#4438)
+- **Security policy** - A published security policy explains how to report a vulnerability (#4048)
 
 ### Bug Fixes
 
-- (To be documented)
+- **Auto responders kept on delete** - Deleting an email or a list that had no auto responder no longer deletes the account's other auto responders (#4370)
+- **Scheduled campaigns in five time zones** - Five account time zones now map to the right zone, so campaigns scheduled in them start on time (#4183)
+- **Email designer** - The drag-and-drop email designer no longer discards unsaved work on exit (#4351)
+- **List sync and journeys** - A list sync no longer applies tags again to every changed row, which re-enrolled contacts in tag-triggered journeys (#4274)
+- **Sender domains under 30 days old** - The domain age check no longer refuses young domains for every account (#4267)
+- **Bounce processing after a key change** - Changing the admin API key no longer stops bounce reports from being accepted (#4310)
+- **Forms in several tabs** - Staying signed in no longer breaks forms that are open in other browser tabs (#4323)
+- **Large downloads in the new interface** - Large export downloads no longer fail for lack of memory (#4432)
+- **Campaign list navigation** - Returning from the campaign editor opens the campaign list tab you came from (#4156)
+- **AI assistant connections** - Assistants that sign in with a client metadata document connect again, and reconnecting a revoked connection works (#4314, #4349)
+- **Subscriber sign-in over the API** - `Subscriber.Login` no longer fails with an HTTP 500 error (#4468)
+- **SMS worker resilience** - An unexpected error in an SMS worker no longer stops its queue (#4473)
+- **Upgrade fixes** - The upgrade keeps an operator's `OUTBOUND_TLS_VERIFY=warn`, and its container settings steps recognize every supported Docker Compose file layout (#4322, #4326, #4327)
 
 ### Security Patches
 
-- (To be documented)
+- **Stored credentials** - API keys are stored as keyed hashes, two-factor recovery keys are hashed, and stored passwords, gateway credentials and webhook secrets use authenticated encryption under a new installation key (#4304, #4046, #4334, #4342)
+- **Bounce webhook secret** - Bounce reports are checked against their own secret instead of one derived from the admin API key (#4310)
+- **Public subscribe and opt-in** - Anonymous `subscriber.subscribe` calls share the sign-up form's rate limits and Turnstile check, `subscriber.optin` needs a credential or a signed link, and opt-in and revenue link tokens are authenticated (#4452, #4457, #4461)
+- **Client address trust** - The bundled proxy no longer trusts the Docker network gateway when it reads a visitor's address (#4418)
+- **Signed packages** - Upgrades run from v6.0.10 or later refuse a release package without a valid signature (#4485)
+- **Security fixes** - This release fixes further security issues. Upgrade as soon as possible.
 
 ### Upgrade Notes
 
 - **Gravatar avatars are off by default** - The upgrade adds `GRAVATAR_ENABLED=false` to `.oempro_env`, so the legacy admin and user areas show initials or a default avatar instead of Gravatar images and no longer send gravatar.com a hash of each shown email address. Set `GRAVATAR_ENABLED=true` to keep Gravatar images (#4043)
 - **`DISABLE_LATEST_NEWS` removed** - The setting switched off an Octeth blog feed request that the product no longer makes, so it can be deleted from `.oempro_env` (#4043)
+- **Verify the download** - An installation older than v6.0.9 cannot check the package signature, so compare the SHA-256 of the downloaded zip with the line at the end of these notes before upgrading, as described in [Verify the Download](/v6.0.10/getting-started/upgrading-octeth#verify-the-download). From v6.0.10 on, the upgrade refuses a package without a valid signature unless you pass `--allow-unsigned` for that run (#4485)
+- **Back up `.oempro_env`** - The upgrade generates `SECRETS_KEYS` and encrypts the stored credentials with it. Without that key, stored SMTP, POP3, S3, SMS gateway and list sync credentials and two-factor enrolments cannot be read, so keep `.oempro_env` in your backups and copy it to any separate MTA host. See `SECRETS_KEYS` in [Octeth Configuration](/v6.0.10/getting-started/octeth-configuration) (#4046)
+- **API keys are shown once** - After the upgrade, `user.apikey.list` and the API keys screen show only the last four characters of each key. Copy every key your integrations read back before upgrading. Keys keep working, but a downgrade after the upgrade cannot use them (#4304)
+- **Sign-up rate limits are on** - Public subscription forms and anonymous `subscriber.subscribe` calls are limited to 30 posts per visitor address and 10 per list in 10 minutes. Behind a CDN, load balancer or proxy that Octeth does not trust, every visitor shares the proxy's address and real sign-ups are refused after the limit, so list the proxy in `TRUSTED_PROXIES` (or set `TRUST_CLOUDFLARE_CONNECTING_IP=true` behind Cloudflare), or raise `SUBSCRIBE_RATE_LIMIT_PER_IP` and `SUBSCRIBE_RATE_LIMIT_PER_IP_PER_LIST` (0 turns a limit off). A server that forwards visitors' sign-ups to `api.php` should authenticate with the account's API key (#3961, #4452)
+- **The old user area redirects** - `/app/user/` now redirects to the new interface. Test any sign-in form your website posts to `/app/user/`, and if a CDN, firewall or proxy rule allows `/app/user` but blocks the new interface's address, allow that too. The behavior changes page has the full checklist (#4380)
+- **Workers on PHP 8.4** - The nine SMS workers and the export, verification, sender domain verifier and webhook workers run on PHP 8.4 after the upgrade. If `ENABLED_PLUGINS` is not empty, check your plugins right after upgrading as the behavior changes page describes. The four `OEMPRO_PHP_BIN_*` settings in `.oempro_supervisor_env` move those four workers back to PHP 5.6 (#4374, #4373)
+- **Bounce webhook secret** - The upgrade sets `BOUNCE_WEBHOOK_SECRET` to the value your bounce senders already use, so they keep working. From now on, changing `ADMIN_API_KEY` does not affect them (#4310)
+- **Proxy network setting** - The upgrade replaces the old default `INTERNAL_PROXY_NETWORKS=192.168.99.0/24` with the addresses of the bundled proxy containers. A value you set yourself is kept (#4418)
+- **Older email links keep working** - Confirmation and revenue links sent before the upgrade are still accepted while `LINK_TOKEN_ACCEPT_LEGACY=true`, the default. Set it to `false` once they stop arriving (#4461)
+- **AI assistant registration** - On an installation that never registered an assistant through dynamic registration, `MCP_DYNAMIC_REGISTRATION=auto` keeps it closed. Set it to `on` for an assistant that needs it (#4395)
+- **Remove retired files** - This release removes about 3,450 files, mostly unused browser libraries, and the upgrade does not delete them. After the upgrade, run `./cli/octeth.sh upgrade:remove-retired-files` to preview the list and add `--apply` to remove them, see [Remove the files earlier releases retired](/v6.0.10/getting-started/upgrading-octeth#remove-the-files-earlier-releases-retired) (#4040)
+- **Error reporting settings removed** - `SENTRY_API`, `SENTRY_ENV` and `BUGSNAG_API` no longer do anything and can be deleted from `.oempro_env` (#4042)
+
+SHA-256 of oempro-rel-v6.0.10.zip: `346093f7171da61bac36b6cac6209b7468c43bf5a3a524adbe82938e5445f885`
 
 ### Deprecations
 
-None
+- **The old user area** - `/app/user/` is retired in favour of the new interface and only redirects. Its files are removed in a later release (#4380, #3596)
 
 ## v6.0.9
 

@@ -9,7 +9,7 @@ description: Track Octeth version releases, development status, and upcoming fea
 This roadmap shows all past and upcoming Octeth releases. Use this page to track version history, plan upgrades, and see what's coming next.
 
 ::: tip Current Version
-The latest stable release is **v6.0.9** (released November 30th, 2026). [View changelog](/changelog#v6-0-9) to see what's new.
+The latest stable release is **v6.0.10** (released December 4th, 2026). [View changelog](/changelog#v6-0-10) to see what's new.
 :::
 
 ## Understanding Version Numbers
@@ -75,9 +75,10 @@ Each version has a status badge indicating its current state:
 | v6.0.7  |           <Badge type="tip" text="Released" />           | Nov 14th, 2026 | Built-in RSS-to-email, global search, team members without contact data, Google sign-in, campaign report overview, smoother SMS sending |
 | v6.0.8  |           <Badge type="tip" text="Released" />           | Nov 27th, 2026 | List sync from external MySQL databases, delivery server failover, signup protection and account review, media library, whole-domain suppression |
 | v6.0.9  |           <Badge type="tip" text="Released" />           | Nov 30th, 2026 | Security fixes, signed release packages, certificate checks on outbound requests by default, Gmail opens counted as human opens |
+| v6.0.10 |           <Badge type="tip" text="Released" />           | Dec 4th, 2026  | Stored credentials protected, forced password resets and a security log for staff, the old user area moved to the new interface, sign-up form bot protection |
 
 ::: info What's Next?
-Octeth ships on a **two-week release cadence**, so expect a new version roughly every fortnight. The next release is due **December 14th, 2026**.
+Octeth ships on a **two-week release cadence**, so expect a new version roughly every fortnight. The next release is due **December 18th, 2026**.
 :::
 
 ## Release Schedule

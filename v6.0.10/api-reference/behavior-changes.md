@@ -8,10 +8,6 @@ description: Deliberate API behavior changes in Octeth v6.0.10 that an existing 
 
 This page lists every deliberate change in v6.0.10 that an existing integration can observe, so you can check your code against it before upgrading.
 
-::: info Release in progress
-This page is written as changes merge during the release cycle, not at release time. A deliberate contract change reads as an ordinary bug fix in the commit log, so a page assembled from commit subjects at the end of a cycle will miss it.
-:::
-
 ## Tier 1: changes that can break an integration
 
 ### `user.apikey.list` no longer returns the full API key
@@ -180,6 +176,7 @@ A webhook queued from an action saved earlier with an array `HeaderName` is sent
 - If you rotated `ADMIN_API_KEY` on v6.0.9 or earlier and your bounce senders started failing, update them to the secret the staff Bounce processing screen shows after the upgrade. From v6.0.10, rotating `ADMIN_API_KEY` does not affect bounce senders. Rotating it after upgrading is optional: it separates the bounce secret from the internal signature, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration) for what else the new key changes.
 - Downgrading after v6.0.10 has run its upgrade: recovery keys of accounts with 2FA on no longer work (the password and the authenticator code still do), and enforced SMS delivery reports and inbound messages are refused until each gateway's webhook secret is rotated on the older version. Keep the pre-upgrade database backup if you may need to roll back.
 
+- If Octeth sits behind a CDN, load balancer or proxy that it does not trust, every visitor of the public subscription form and of anonymous `subscriber.subscribe` calls shares the proxy's address and its rate limit budget, so real sign-ups get HTTP 429 after 30 posts in 10 minutes. List the proxy in `TRUSTED_PROXIES`, or set `TRUST_CLOUDFLARE_CONNECTING_IP=true` behind Cloudflare, or raise `SUBSCRIBE_RATE_LIMIT_PER_IP` and `SUBSCRIBE_RATE_LIMIT_PER_IP_PER_LIST`.
 - If you set `INTERNAL_PROXY_NETWORKS` yourself, check that it lists the proxy containers' addresses rather than a whole subnet. The upgrade replaces only the old default `192.168.99.0/24`, and prints a notice for a customised value that lists a subnet.
 - If a custom plugin template wraps a repeated `set_value()` call in `esc()` or `htmlspecialchars()`, remove the wrapper, or that copy shows double-encoded.
 - If you build an MCP client that registers itself at `/oauth/register`, either support Client ID Metadata Documents or ask the operator to set `MCP_DYNAMIC_REGISTRATION=on`.
