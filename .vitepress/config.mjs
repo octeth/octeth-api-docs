@@ -1245,6 +1245,7 @@ export default defineConfig({
                                 {text: 'Bounce Processing', link: '/v6.0.11/using-octeth/email-deliverability/bounce-processing'},
                                 {text: 'Complaint Processing', link: '/v6.0.11/using-octeth/email-deliverability/complaint-processing'},
                                 {text: 'GreenArrow Engine Setup', link: '/v6.0.11/using-octeth/email-deliverability/greenarrow'},
+                                {text: 'KumoMTA Setup', link: '/v6.0.11/using-octeth/email-deliverability/kumomta'},
                                 {text: 'Unsubscriptions', link: '/v6.0.11/using-octeth/email-deliverability/unsubscriptions'},
                                 {text: 'Suppression Lists', link: '/v6.0.11/using-octeth/email-deliverability/suppression-lists'},
                                 {text: 'SPF/DKIM/DMARC', link: '/v6.0.11/using-octeth/email-deliverability/spf-dkim-dmarc'}

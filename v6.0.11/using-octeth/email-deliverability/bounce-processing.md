@@ -364,117 +364,19 @@ Other record types (`Reception`, `Rejection` and the rest) are ignored, so filte
 
 #### Setting up KumoMTA
 
-1. Add a KumoMTA delivery server in Octeth, so the mail goes out through KumoMTA with Octeth's return path. KumoMTA must not rewrite the envelope sender: Octeth matches every record to its message through it.
-2. Set two environment variables for the KumoMTA service: `OCTETH_MTA_EVENTS_URL` to `https://{host}/system/mta_events/kumomta`, and `OCTETH_SIGNATURE` to the bounce webhook secret (`BOUNCE_WEBHOOK_SECRET`, shown on the staff **Bounce processing** screen).
-3. Add the log hook below to your KumoMTA policy (for example `/opt/kumomta/etc/policy/init.lua`), at the top level, outside any event handler, and restart KumoMTA.
+[KumoMTA Setup](./kumomta) takes you through the whole setup: the tenants and pools that `X-Tenant` selects, DKIM signing, the log hook that posts these records to Octeth with what each of its settings does, the bounce domain, and the KumoMTA delivery server in Octeth. The log hook there is the reference copy.
 
-```lua
-local kumo = require 'kumo'
-local log_hooks = require 'policy-extras.log_hooks'
-
-local EVENTS_URL = os.getenv 'OCTETH_MTA_EVENTS_URL'
-local SIGNATURE = os.getenv 'OCTETH_SIGNATURE'
-
--- The record types Octeth reads. Everything else is not posted.
-local POSTED_TYPES = {
-  Delivery = true,
-  TransientFailure = true,
-  Bounce = true,
-  Expiration = true,
-  AdminBounce = true,
-  Feedback = true,
-  OOB = true,
-}
-
-log_hooks:new {
-  name = 'octeth',
-  -- Up to 100 records per request, sent at least every 2 seconds.
-  batch_size = 100,
-  max_batch_latency = '2s',
-  -- Return true to leave a record out.
-  filter = function(msg, hook_name)
-    local record = msg:get_meta 'log_record'
-    return not POSTED_TYPES[record.type]
-  end,
-  constructor = function(domain, tenant, campaign)
-    local connection = {}
-    local client = kumo.http.build_client {}
-
-    function connection:send_batch(messages)
-      local records = {}
-      for _, msg in ipairs(messages) do
-        table.insert(records, msg:get_data())
-      end
-      local response = client
-        :post(EVENTS_URL)
-        :header('Content-Type', 'application/json')
-        :header('X-Octeth-Signature', SIGNATURE)
-        :body('[' .. table.concat(records, ',') .. ']')
-        :send()
-
-      local disposition = string.format(
-        '%d %s: %s',
-        response:status_code(),
-        response:status_reason(),
-        response:text()
-      )
-      if response:status_is_success() then
-        return disposition
-      end
-      -- Octeth answers 503 when it could not queue the events: retry later.
-      -- Other failures (401 wrong signature, 413 batch too large) would fail
-      -- again, so they are permanent.
-      local status = response:status_code()
-      if status >= 500 or status == 429 then
-        kumo.reject(400, disposition)
-      end
-      kumo.reject(500, disposition)
-    end
-
-    function connection:close()
-      client:close()
-    end
-
-    return connection
-  end,
-}
-```
-
-The `policy-extras.log_hooks` helper creates the hook's own queue, `octeth.log_hook`, and never logs records about that queue back into the hook, so the hook cannot loop. If your policy has its own `get_queue_config` handler, return nothing for that queue so the helper's configuration applies:
-
-```lua
-kumo.on('get_queue_config', function(domain, tenant, campaign, routing_domain)
-  if domain:find('%.log_hook$') then
-    return
-  end
-  -- your own queue configuration
-end)
-```
-
-Keep `batch_size` at or below `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` (default 1000), or Octeth refuses every batch with HTTP 413. A failed post is recorded by KumoMTA as a `Bounce` record in the `octeth.log_hook` queue. Octeth ignores records from any `.log_hook` queue, so such a record never bounces a subscriber even if it reaches Octeth some other way.
+In short: the log hook reads the URL and the signature from files on the KumoMTA server, posts up to 100 records per request, and retries when Octeth answers with a 5xx status. Keep its `batch_size` at or below `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` (default 1000), or Octeth refuses every batch with HTTP 413. KumoMTA must not rewrite the envelope sender: Octeth matches every record to its message through it. A failed post is recorded by KumoMTA as a `Bounce` record in the hook's own `octeth.log_hook` queue. Octeth ignores records from any `.log_hook` queue, so such a record never bounces a subscriber even if it reaches Octeth some other way.
 
 #### Bounce messages and complaint reports
 
-A bounce message that arrives after delivery (an `OOB` record) and a complaint report (a `Feedback` record) reach Octeth only when KumoMTA receives them. Point the MX record of your bounce domain (the domain of Octeth's return path) at the KumoMTA host, and make that domain a listener domain that logs both kinds of report:
-
-```lua
-kumo.on('get_listener_domain', function(domain, listener, conn_meta)
-  if domain == 'bounce.example.com' then
-    return kumo.make_listener_domain {
-      log_oob = 'LogThenDrop',
-      log_arf = 'LogThenDrop',
-    }
-  end
-end)
-```
-
-Register the same domain's complaint address with the feedback loop programs. KumoMTA logs these reports only for mail from outside its `relay_hosts`.
+A bounce message that arrives after delivery (an `OOB` record) and a complaint report (a `Feedback` record) reach Octeth only when KumoMTA receives them, so point the MX record of your bounce domain (the domain of Octeth's return path) at the KumoMTA host and make it a listener domain that logs both. See [Bounce Messages and Complaint Reports](./kumomta#step-7-bounce-messages-and-complaint-reports) in the setup article.
 
 Both records are matched through the original message's return path, which KumoMTA reads from the report: the envelope sender of an `OOB` record, and the original envelope sender of a `Feedback` record. Because the report's sender writes that return path, an `OOB` bounce or a complaint about a campaign is applied only when its return path carries a valid signature, so mail sent before v6.0.11 gets neither. KumoMTA names the complaint's original recipient `original_rcpto_to`; Octeth also reads `original_rcpt_to` and `supplemental_trace.recipient`. A complaint report that names no original recipient is ignored.
 
 If the bounce domain's MX stays with Octeth's own bounce mailbox, out-of-band bounces and complaints keep arriving there instead. Use one route per domain: a report processed both ways is counted twice.
 
-KumoMTA's `bounce_classification` is `Uncategorized` unless you configure a bounce classifier in KumoMTA. Octeth decides hard or soft from the enhanced status code first, and uses the classification only when the code does not say.
+KumoMTA's `bounce_classification` is `Uncategorized` unless KumoMTA has a bounce classifier configured, as the policy in [KumoMTA Setup](./kumomta) does. Octeth decides hard or soft from the enhanced status code first, and uses the classification only when the code does not say.
 
 ### PowerMTA Integration
 

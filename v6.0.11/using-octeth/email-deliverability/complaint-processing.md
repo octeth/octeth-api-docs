@@ -269,7 +269,7 @@ See [GreenArrow Engine Setup](./greenarrow) for the mailbox, the event destinati
 
 KumoMTA logs every complaint report it receives as a `Feedback` record, and its log hook posts the record to Octeth's MTA event endpoint, `/system/mta_events/kumomta`. Octeth reads the original recipient and return path from the report, matches the complaint to the original message, and suppresses the address for the account that sent it. The report's own sender and recipient (the reporting ISP and your complaint mailbox) are never suppressed.
 
-KumoMTA logs a report only when the receiving domain is a listener domain with `log_arf` set, so point the MX of the domain you register with the feedback loop programs at KumoMTA. See [KumoMTA Integration](./bounce-processing#kumomta-integration) for the log hook, the listener domain and the `Feedback` and `OOB` record details.
+KumoMTA logs a report only when the receiving domain is a listener domain with `log_arf` set, so register an address on your bounce domain, whose MX points at KumoMTA, with the feedback loop programs, not Octeth's **FBL Incoming Email Address**. See [KumoMTA Setup](./kumomta#step-7-bounce-messages-and-complaint-reports) for the listener domain and the log hook, and [KumoMTA Integration](./bounce-processing#kumomta-integration) for the `Feedback` and `OOB` record details.
 
 ### Integrating with Other MTAs
 

@@ -53,9 +53,9 @@ The **Delivery Method** tab configures the SMTP connection parameters:
 | **Authentication** | Whether the SMTP server requires a username and password. Set to **True** for most production SMTP servers. |
 | **Username** | The SMTP authentication username. Only required when Authentication is set to True. |
 | **Password** | The SMTP authentication password. Only required when Authentication is set to True. |
-| **MTA type** <Badge type="tip" text="New in v6.0.11" /> | The software behind the server: **Generic SMTP** (the default) or **GreenArrow Engine**. A GreenArrow Engine server gets GreenArrow's routing and attribution headers on every message, and shows the **Mail Class** and **Pool** fields. See [GreenArrow Engine Setup](./greenarrow). |
+| **MTA type** <Badge type="tip" text="New in v6.0.11" /> | The software behind the server: **Generic SMTP** (the default), **GreenArrow Engine** or **KumoMTA**. A GreenArrow Engine server gets GreenArrow's routing and attribution headers on every message, and shows the **Mail Class** and **Pool** fields. A KumoMTA server gets the `X-Tenant` and `X-Campaign` headers, and shows the **Pool** field and the event webhook URL for KumoMTA's log hook. See [GreenArrow Engine Setup](./greenarrow) and [KumoMTA Setup](./kumomta). |
 | **Mail Class** | GreenArrow Engine only. The GreenArrow Mail Class for Octeth's mail, sent as `X-GreenArrow-MailClass`. Leave it empty to use the SMTP user's default Mail Class. |
-| **Pool** | GreenArrow Engine only. A GreenArrow VirtualMTA or routing rule name, sent as `X-GreenArrow-MtaID`. Leave it empty to use the VirtualMTA of the Mail Class. |
+| **Pool** | GreenArrow Engine and KumoMTA only. For GreenArrow Engine, a VirtualMTA or routing rule name, sent as `X-GreenArrow-MtaID`. Leave it empty to use the VirtualMTA of the Mail Class. For KumoMTA, a tenant name from KumoMTA's `queues.toml`, sent as `X-Tenant`, which selects the egress pool. Leave it empty to use KumoMTA's default tenant. |
 
 [[SCREENSHOT: Create Delivery Server form showing the Delivery Method tab with SMTP Host, Port, Encryption dropdown, Timeout, Authentication dropdown, Username, and Password fields]]
 

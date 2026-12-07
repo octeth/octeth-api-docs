@@ -130,7 +130,7 @@ The DKIM records provided by the cloud service should be added to your master se
 
 **In-House Providers (Postfix, PowerMTA, KumoMTA, etc.)**
 
-With in-house mail servers, you generate your own DKIM key pair, configure the mail server to sign outgoing emails with the private key, and publish the public key on your master sender domain. Your SPF record should authorize the IP addresses of your mail servers.
+With in-house mail servers, you generate your own DKIM key pair, configure the mail server to sign outgoing emails with the private key, and publish the public key on your master sender domain. Your SPF record should authorize the IP addresses of your mail servers. For KumoMTA, see [DKIM Signing](./kumomta#step-4-dkim-signing) in the KumoMTA setup article.
 
 ::: tip
 Regardless of your SMTP provider, the principle is the same: configure the actual SPF, DKIM, and DMARC records on the master sender domain, and let user sender domains point to them via CNAME records.
