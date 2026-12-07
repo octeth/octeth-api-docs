@@ -700,6 +700,112 @@ curl -X POST https://example.com/api.php \
 
 :::
 
+## Remove Subscribers by Status, Segment or Address <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="POST" /> `/api.php`
+
+Removes subscribers from a list by subscription status, by segment or by a pasted list of email addresses, and can add the removed addresses to the list's suppression list. The request checks the list, counts the subscribers who match and returns. The removal itself runs in the background, and the matching set is resolved again when it runs, so the number removed can differ from `MatchingSubscribers`.
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `Subscribers.Delete`
+- Team member role: `write:Audience.Manage`
+- Rate limit: 60 requests per 60 seconds
+- Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| Command | String | Yes | API command: `subscribers.remove` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | API key for authentication |
+| ListID | Integer | Yes | ID of the list to remove subscribers from |
+| Mode | String | Yes | Which subscribers to remove: `active`, `suppressed`, `softbounced`, `hardbounced`, `notoptedin`, `segment` or `emails` (see below) |
+| Days | Integer | Conditional | Required for `notoptedin`. Removes subscribers who are still pending opt-in at least this many days after signing up. A whole number from 1 to 3650 |
+| SegmentID | Integer | Conditional | Required for `segment`. A segment of this list owned by the user |
+| EmailAddresses | String | Conditional | Required for `emails`. Addresses one per line, or separated by commas, semicolons or spaces. Up to 50,000 addresses. Entries that are not email addresses are skipped and counted in `InvalidEmailAddresses` |
+| AddToSuppression | Boolean | No | Also add each removed address to this list's suppression list (default: false). Ignored for `suppressed`. In `emails` mode every valid pasted address is suppressed, including ones that are not on the list |
+| CountOnly | Boolean | No | Count the matching subscribers and queue nothing (default: false) |
+
+**Modes:**
+
+| Mode | Removes |
+|------|---------|
+| `active` | Subscribed subscribers who have not hard bounced |
+| `suppressed` | Subscribers whose exact address is on this list's or the account's suppression list. Domain entries are not expanded |
+| `softbounced` | Subscribers who soft bounced |
+| `hardbounced` | Subscribers who hard bounced |
+| `notoptedin` | Subscribers pending opt-in for at least `Days` days |
+| `segment` | Members of the segment `SegmentID`. A segment with no rules, mixed rule formats, a random sample or a reference to another segment is refused (error `11`) |
+| `emails` | Subscribers of this list whose address is in `EmailAddresses` |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "subscribers.remove",
+    "SessionID": "your-session-id",
+    "ListID": 123,
+    "Mode": "notoptedin",
+    "Days": 30,
+    "AddToSuppression": false
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "ListID": 123,
+  "Mode": "notoptedin",
+  "MatchingSubscribers": 214,
+  "InvalidEmailAddresses": 0,
+  "AddToSuppression": false,
+  "Queued": true
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 11,
+  "ErrorText": "This segment cannot be used for removal: it has no rules, mixes rule formats, picks a random sample or refers to another segment"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing ListID parameter (HTTP 422)
+2: Missing Mode parameter (HTTP 422)
+3: Invalid ListID parameter (HTTP 422)
+4: Invalid Mode parameter (HTTP 422)
+5: Invalid Days parameter, use a whole number from 1 to 3650 (HTTP 422)
+6: Invalid SegmentID parameter (HTTP 422)
+7: No valid email address in the EmailAddresses parameter (HTTP 422)
+8: EmailAddresses holds more than 50,000 addresses (HTTP 422)
+9: List not found (HTTP 404)
+10: Segment not found (HTTP 404)
+11: This segment cannot be used for removal (HTTP 422)
+12: Could not count the subscribers to remove (HTTP 500)
+13: Could not queue the removal (HTTP 500)
+```
+
+:::
+
+**Response fields:**
+
+| Field | Description |
+|-------|-------------|
+| MatchingSubscribers | Subscribers who match right now |
+| InvalidEmailAddresses | Entries in `EmailAddresses` that were skipped because they are not email addresses |
+| AddToSuppression | Whether the removal also suppresses the addresses (always false for `suppressed`) |
+| Queued | True when the removal was queued. False for `CountOnly`, and when nothing matches (except `emails` with `AddToSuppression`, which still suppresses the pasted addresses) |
+
 ## Search Subscribers
 
 <Badge type="info" text="POST" /> `/api.php`
