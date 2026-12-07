@@ -676,6 +676,7 @@ The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.1
 | SessionID   | String  | No       | Session ID obtained from `admin.login`                                       |
 | AdminAPIKey | String  | No       | Admin API key (master or per-sub-admin)                                      |
 | Reveal      | Integer | No       | `1` (or `true`) to include `SignatureSecret`. Any other value leaves it out |
+| GreenArrow  | Integer | No       | `1` (or `true`) to add the GreenArrow event URL fields. Without it the response is unchanged <Badge type="tip" text="New in v6.0.11" /> |
 
 ::: code-group
 
@@ -730,3 +731,32 @@ NOT AVAILABLE IN DEMO MODE.: a reveal on an install in demo mode
 ```
 
 :::
+
+With `GreenArrow=1` the response also carries:
+
+| Field | Type | Description |
+|---|---|---|
+| GreenArrowTokenAvailable | Boolean | `MTA_EVENTS_URL_TOKEN` is set |
+| GreenArrowEventsURL | String | The GreenArrow event URL without its token, for example `https://example.com/system/mta_events/greenarrow/`. The token goes after it |
+| GreenArrowTokenRevealed | Boolean | `true` when `GreenArrowToken` is included |
+| GreenArrowToken | String | Only with `Reveal=1` and a set token: `MTA_EVENTS_URL_TOKEN`. The reveal is logged with the AdminID, and refused in demo mode like the signature's |
+
+Example response with `Reveal=1` and `GreenArrow=1`:
+
+```json
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "AuthEnabled": true,
+  "SecretAvailable": true,
+  "SignatureHeader": "X-Octeth-Signature",
+  "WebhookURL": "https://example.com/system/bounce_webhook",
+  "Revealed": true,
+  "SignatureSecret": "<64 hex characters>",
+  "GreenArrowTokenAvailable": true,
+  "GreenArrowEventsURL": "https://example.com/system/mta_events/greenarrow/",
+  "GreenArrowTokenRevealed": true,
+  "GreenArrowToken": "<64 hex characters>"
+}
+```

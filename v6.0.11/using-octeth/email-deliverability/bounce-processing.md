@@ -237,7 +237,7 @@ The **Webhooks** tab shows bounce statistics from the webhook integration with y
 - **Soft Bounces** — Total soft bounces received via webhook.
 - **Unidentified** — Bounces that could not be classified.
 
-A 30-day chart breaks down webhook bounce volume by type. This tab also provides configuration templates for setting up MTA integrations.
+A 30-day chart breaks down webhook bounce volume by type. This tab also provides configuration templates for setting up MTA integrations. The tab also shows the GreenArrow event destination for `greenarrow.conf`, with the URL token hidden until you reveal it.
 
 [[SCREENSHOT: Bounce Processing Webhooks tab showing the 30-day bounce webhook chart with hard bounces, soft bounces, and unidentified bounces]]
 
@@ -276,7 +276,7 @@ POST https://{host}/system/mta_events/{source}
 
 `{source}` is `pmta`, `kumomta` or `greenarrow`. The body is one JSON object (one event record) or a JSON array of records in the MTA's own format.
 
-- **Authentication.** Every request must carry the `X-Octeth-Signature` header with the bounce webhook secret (`BOUNCE_WEBHOOK_SECRET`, shown on the staff Bounce processing screen). This endpoint always requires it, whatever `BOUNCE_WEBHOOK_AUTH_ENABLED` says. A missing or wrong value gets HTTP 401 and is counted like a refused bounce POST. GreenArrow Engine cannot add a custom header, so a GreenArrow server needs the URL token that a later release adds.
+- **Authentication.** Every request must carry the `X-Octeth-Signature` header with the bounce webhook secret (`BOUNCE_WEBHOOK_SECRET`, shown on the staff Bounce processing screen). This endpoint always requires it, whatever `BOUNCE_WEBHOOK_AUTH_ENABLED` says. A missing or wrong value gets HTTP 401 and is counted like a refused bounce POST. GreenArrow Engine cannot add a header, so it uses a token in the URL instead, see [GreenArrow Engine Integration](#greenarrow-engine-integration).
 - **Batch size.** A request may hold up to `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` records (default 1000). Above that the endpoint answers HTTP 413 and queues nothing.
 - **Responses.** HTTP 200 once every event is queued. HTTP 503 when the queue is unavailable: retry the request. HTTP 400 when the body is not JSON. HTTP 404 for an unknown source.
 - **Retries are safe.** A retried request does not apply an event twice.
@@ -303,6 +303,62 @@ If an MTA or log parser matches the campaign return path with a fixed pattern of
 Do not send the same records to this endpoint and to `/system/bounce_webhook` or `process_pmta_log_file`: each path applies them, so bounces and delivered counts would be recorded twice.
 
 The `oempro_mta_events_processor` worker applies the queued events. Events it cannot read or apply are kept in the `mta.events.normalized.dlq` RabbitMQ queue for inspection.
+
+### GreenArrow Engine Integration <Badge type="tip" text="New in v6.0.11" />
+
+GreenArrow Engine reports deliveries, deferrals, bounces and complaints through its Event Notification System, which posts JSON events to a URL. GreenArrow cannot sign a request or add a header, so it authenticates with a secret token at the end of the URL instead of `X-Octeth-Signature`:
+
+```
+POST https://{host}/system/mta_events/greenarrow/{token}
+```
+
+`{token}` is `MTA_EVENTS_URL_TOKEN` in `.oempro_env`. A fresh install and the upgrade to v6.0.11 generate it. The staff **Bounce processing** screen, Webhooks tab, shows the ready-to-paste GreenArrow configuration and reveals the token on request (every reveal is recorded in the staff audit log). The URL token works for the `greenarrow` source only. PowerMTA and KumoMTA keep the signature header.
+
+::: warning The event feed is the only bounce source for a GreenArrow server
+GreenArrow writes its own return path and processes bounces and complaints itself. A rejection during the SMTP session is reported only as an event. So for mail sent through GreenArrow, Octeth's bounce mailbox sees nothing, and without this event feed no bounce or complaint is ever suppressed.
+:::
+
+#### Step 1: Add the event destination to greenarrow.conf
+
+Copy the block from the staff Bounce processing screen, or write it with your host and token:
+
+```
+event_delivery_destination octeth {
+  event_delivery_url "https://{host}/system/mta_events/greenarrow/{token}"
+  event_delivery_events delivery_attempt, bounce_all, scomp
+  event_delivery_delivery_attempt_config status_deferral=yes
+  event_delivery_format json
+  event_delivery_max_batch_size 100
+}
+```
+
+- **Events.** `delivery_attempt` gives delivered and deferred, `bounce_all` gives every bounce, and `scomp` gives complaints. Keep all three: without `bounce_all` or `scomp`, bounces or complaints are lost silently. `bounce_bad_address` is ignored, because Octeth applies its own suppression rules.
+- **Batch size.** Keep `event_delivery_max_batch_size` at or below `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` (default 1000). A larger batch gets HTTP 413 and nothing from it is queued. 100 is a good start. GreenArrow retries every request that does not get a 2xx answer, so an HTTP 503 during a queue outage loses nothing.
+- **HTTPS.** Use an `https://` URL. The token is a credential, and over plain HTTP anyone on the path can read it.
+
+Reload GreenArrow's configuration (`greenarrow config reload`) after the change.
+
+#### Step 2: Send through a GreenArrow delivery server
+
+Octeth sets `X-GreenArrow-Click-Tracking-ID` on mail it sends through a delivery server of MTA type GreenArrow, and GreenArrow returns that value as `click_tracking_id` on every event. It carries the same signed token as Octeth's own return path, so each event maps back to the campaign or autoresponder, list and subscriber, or to the email gateway message. GreenArrow's own return path (the `sender` it reports) is never used. An event without a valid `click_tracking_id` is ignored and nothing is suppressed for it, so a GreenArrow server shared with other software cannot suppress Octeth subscribers.
+
+#### How each failure is counted once
+
+GreenArrow reports a failure twice: as a `delivery_attempt` with status `failure` (or `failure_toolong` when a deferred message expires) and as a `bounce_all` event, with `synchronous` set when the receiver refused the message during the SMTP session or GreenArrow gave up. Octeth applies the `bounce_all` event and ignores the failed `delivery_attempt`, so every failure is counted once.
+
+#### Rotating the token
+
+1. Copy the current value of `MTA_EVENTS_URL_TOKEN` to `MTA_EVENTS_URL_TOKEN_PREVIOUS`.
+2. Set `MTA_EVENTS_URL_TOKEN` to a new random value, for example `openssl rand -hex 32`.
+3. Recreate the containers: `./cli/octeth.sh docker:up`. Both tokens are accepted now.
+4. Update `event_delivery_url` on every GreenArrow server and reload its configuration.
+5. Clear `MTA_EVENTS_URL_TOKEN_PREVIOUS` and recreate the containers again.
+
+A request with a wrong or missing token gets HTTP 401 and is counted like a refused bounce POST, so the health check and `octeth_bounce_webhook_rejected_total` show a server still on the old token.
+
+Octeth's own HAProxy and Apache access logs replace the token with `REDACTED`. Logs Octeth does not control can still record the full URL: GreenArrow's, and a CDN's or load balancer's in front of Octeth. Rotate the token if one of them leaks.
+
+Operators who want mutual TLS can add it at their own proxy in front of Octeth with GreenArrow's `event_delivery_client_certificate_file`. Octeth does not check client certificates itself.
 
 ### PowerMTA Integration
 
