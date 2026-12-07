@@ -1576,6 +1576,8 @@ curl -X PATCH https://example.com/api/v1/journey.actions.published \
 | RecordsFrom | Integer | No     | Starting record offset (default: 0)   |
 | OrderField | String | No      | Field to order by (default: EmailAddress). One of `SubscriberID`, `EmailAddress`, `EmailDomain`, `BounceType`, `SubscriptionStatus`, `SubscriptionDate`, `SubscriptionIP`, `UnsubscriptionDate`, `UnsubscriptionIP`, `OptInDate`, `SubscriptionSource`, `SubscriptionSourceRef` or `CustomField<ID>`, in any case (allow-listed since v6.0.5) |
 | OrderType | String  | No       | Order direction. Possible values: `ASC`, `DESC` in any case (default: `ASC`, allow-listed since v6.0.5) |
+| Browse | Boolean | No | `true` (or `1`) lists the subscribers who reached the step, for every step type, with a search. See [Browse mode](#browse-mode) below. Default `false`, which keeps the response described above (since v6.0.11) |
+| SearchTerm | String | No | Browse mode only: only email addresses containing this text, at most 255 characters. Ignored without `Browse` (since v6.0.11) |
 
 ::: warning `RecordsPerRequest: 0` is not supported here
 `0` is **not** interpreted as "all records" on this command, unlike the admin campaign endpoints. Always pass a positive page size and paginate with `RecordsFrom`.
@@ -1639,6 +1641,11 @@ curl -X GET https://example.com/api/v1/journey.action.subscribers \
 7: Invalid Operator value
 8: Invalid OrderField value (since v6.0.5)
 9: Invalid OrderType value (since v6.0.5)
+10: Invalid Browse parameter (since v6.0.11)
+11: Invalid SearchTerm parameter (since v6.0.11)
+12: Invalid RecordsPerRequest parameter, browse mode only (since v6.0.11)
+13: Invalid RecordsFrom parameter, browse mode only (since v6.0.11)
+14: FilterJSON, Filter and Operator do not apply when Browse is set (since v6.0.11)
 ```
 
 ::: info
@@ -1650,6 +1657,77 @@ After validation, the following business logic errors may also be returned:
 :::
 
 Each subscriber's `Suppressed` flag is computed for the addresses on the returned page. It is `true` when a send to the journey's list would drop the address. See [Get a Subscriber](./subscribers.md#get-a-subscriber) for the full definition (changed in v6.0.1). If that lookup fails, the rows are still returned with `Suppressed` set to `false` and the failure is written to the application log.
+
+### Browse mode
+
+Without `Browse`, this command lists the recipients of a Send email step only: for any other step type it returns an empty list. Send `Browse: true` to list the subscribers who reached any step (added in v6.0.11). A Send email step lists the subscribers it was sent to, with their latest `Opened`, `Clicked` and `Unsubscribed` flags. Any other step (Wait, Decision, tag and list steps, webhooks and the rest) lists the subscribers who passed it. Each row carries `CompletionDate`, the latest time the subscriber passed the step, and the same `Suppressed` flag as above. The response adds `ActionType`, the step's type.
+
+In browse mode the parameters change as follows:
+
+- `SearchTerm` narrows the list to email addresses containing the text.
+- `OrderField` is `CompletionDate` (default) or `EmailAddress`. `OrderType` defaults to `DESC`.
+- `RecordsPerRequest` must be 1 to 100 (default 25) and `RecordsFrom` 0 or more (default 0).
+- `FilterJSON`, `Filter` and `Operator` describe email events and are refused with error 14.
+
+::: code-group
+
+```bash [Example Request]
+curl -X GET https://example.com/api/v1/journey.action.subscribers \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "journey.action.subscribers",
+    "SessionID": "your-session-id",
+    "JourneyID": 456,
+    "ActionID": 790,
+    "Browse": true,
+    "SearchTerm": "example.com",
+    "RecordsPerRequest": 25,
+    "RecordsFrom": 0
+  }'
+```
+
+```json [Success Response, Send email step]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "ActionType": "SendEmail",
+  "Subscribers": [
+    {
+      "SubscriberID": 101,
+      "EmailAddress": "user@example.com",
+      "CompletionDate": "2026-12-01 10:14:02",
+      "Opened": true,
+      "Clicked": false,
+      "Unsubscribed": false,
+      "Suppressed": false
+    }
+  ],
+  "TotalSubscribers": 1
+}
+```
+
+```json [Success Response, other steps]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "ActionType": "Wait",
+  "Subscribers": [
+    {
+      "SubscriberID": 102,
+      "EmailAddress": "other@example.com",
+      "CompletionDate": "2026-12-01 09:02:44",
+      "Suppressed": false
+    }
+  ],
+  "TotalSubscribers": 1
+}
+```
+
+:::
+
+In browse mode `SubscriberID` is an integer and the flags are booleans. The default mode's rows are unchanged.
 
 ## Get Per-ISP Engagement Stats for a Journey
 

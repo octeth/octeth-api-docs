@@ -40,6 +40,10 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 - An MTA complaint for a gateway message now writes a `complained` event, through both the new [MTA event endpoint](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint) and `process_pmta_log_file` (`f` records). Event listings, complaint counts in the account risk score and the operator complaint-rate alert include these complaints.
 - `process_pmta_log_file` `d` records for autoresponder messages now increase the autoresponder's Delivered count (octeth/oempro#4148).
 
+### `journey.action.subscribers` lists who reached any step with the opt-in `Browse`
+
+[`journey.action.subscribers`](/v6.0.11/api-reference/journeys#browse-mode) accepts an opt-in `Browse` parameter that lists who reached any journey step, not only a Send email step, with a `SearchTerm` and `CompletionDate` ordering, and answers with `ActionType` (octeth/oempro#4516). Requests without it return exactly what they did before.
+
 ## Upgrade checklist
 
 - If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
