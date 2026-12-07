@@ -20,11 +20,13 @@ None recorded yet.
 
 ## Tier 2: shape and value changes
 
-None recorded yet.
+### A failed opt-in confirmation email no longer fails the subscription
+
+When the double opt-in confirmation email fails to send (the delivery transport is unreachable or misconfigured), [`subscriber.subscribe`](/v6.0.11/api-reference/subscribers#subscribe-to-a-list) and [`subscriber.create`](/v6.0.11/api-reference/subscribers#create-a-subscriber) now answer success with `ConfirmationEmailSent: false`, and the rest of the subscription (statistics, web services, auto responders, list behaviours, journeys) still runs. Before v6.0.11 the contact was already added as `Opt-In Pending`, but `subscriber.subscribe` answered `ErrorCode 10` and `subscriber.create` answered HTTP 422 with an empty `Errors` array, and every retry was refused as a duplicate. There is no flag for the old answer: no caller could act on it, because a retry always failed. Both endpoints also gain `ConfirmationEmailSent` on every success (`true`, `false`, or `null` when no confirmation was due), `subscriber.create` answers error 29 instead of an empty `Errors` array for any failure with no more specific code, and the new [`subscriber.resendconfirmation`](/v6.0.11/api-reference/subscribers#resend-the-opt-in-confirmation-email) sends the confirmation again to a contact left pending (octeth/oempro#4484).
 
 ## Upgrade checklist
 
-Nothing to check yet.
+- If your integration retries `subscriber.subscribe` on `ErrorCode 10`, or `subscriber.create` on HTTP 422, read `ConfirmationEmailSent` on success instead, and call `subscriber.resendconfirmation` when it is `false`.
 
 ---
 

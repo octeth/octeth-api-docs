@@ -106,7 +106,8 @@ curl -X POST https://example.com/api/v1/subscriber.create \
   "SubscriberTags": [],
   "SubscriberSegments": [],
   "SubscriberJourneys": [],
-  "SubscriberWebsiteEvents": []
+  "SubscriberWebsiteEvents": [],
+  "ConfirmationEmailSent": null
 }
 ```
 
@@ -179,6 +180,7 @@ curl -X POST https://example.com/api/v1/subscriber.create \
 26: Required custom field is empty or was omitted (EnforceRequiredFields only)
 27: Unique custom field value already exists (EnforceRequiredFields only)
 28: Custom field value failed its validation method (EnforceRequiredFields only)
+29: Subscriber could not be created (any other failure; Errors is never empty)
 101: The email address was rejected by email verification (only with Verify)
 8001: A sms.invalid address was supplied as EmailAddress. Use SMSPhoneNumber instead
 8002: Invalid SMSPhoneNumber (not E.164 or convertible to it, or outside 8 to 15 digits)
@@ -192,6 +194,10 @@ curl -X POST https://example.com/api/v1/subscriber.create \
 :::
 
 `Suppressed` is `true` when a send to this list would drop the address. See [Get a Subscriber](#get-a-subscriber) for the full definition (changed in v6.0.1).
+
+<Badge type="tip" text="New in v6.0.11" /> `ConfirmationEmailSent` reports the double opt-in confirmation email: `true` when it was sent, `false` when one was due but was not sent (the delivery transport failed, or the From address is on the forbidden From addresses list), and `null` when none was due (no `SendConfirmationEmail`, a single opt-in list, or a status other than `Opt-In Pending`). With `false` the subscriber is created as `Opt-In Pending`, and [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email) sends the email again.
+
+<Badge type="warning" text="Changed in v6.0.11" /> A confirmation email that fails to send no longer fails the call. Before v6.0.11 the subscriber was created, but the call answered HTTP 422 with an empty `Errors` array, skipped statistics, web services, auto responders, list behaviours and journeys, and every retry was refused as a duplicate (error 20). A failure with no more specific code now answers error 29 instead of an empty `Errors` array.
 
 ## Subscribe to a List
 
@@ -298,7 +304,8 @@ curl -X POST https://example.com/api.php \
     "EmailAddress": "subscriber@example.com",
     "SubscriptionStatus": "Opt-In Pending"
   },
-  "PreviousSubscriptionStatus": ""
+  "PreviousSubscriptionStatus": "",
+  "ConfirmationEmailSent": true
 }
 ```
 
@@ -384,7 +391,8 @@ curl -X POST https://example.com/api.php \
    returned with ErrorCustomFieldID and ErrorCustomFieldTitle)
 8: Invalid custom field value
 9: Email address is already on the list, nothing changed
-10: Subscription failed
+10: Subscription failed (no longer returned when only the confirmation
+    email failed to send, see ConfirmationEmailSent)
 11: Invalid user information
 12: Email address has unsubscribed from the list and
     UpdateIfUnsubscribed is not true, nothing changed (returned with
@@ -408,6 +416,7 @@ curl -X POST https://example.com/api.php \
 | Field | Description |
 |-------|-------------|
 | PreviousSubscriptionStatus | <Badge type="tip" text="New in v6.0.6" /> The address's status on the list before the call. On success it is empty for a new contact and `Unsubscribed` when `UpdateIfUnsubscribed=true` re-subscribed it. Returned as `Unsubscribed` with `ErrorCode 12`. |
+| ConfirmationEmailSent | <Badge type="tip" text="New in v6.0.11" /> Whether the first list's double opt-in confirmation email went out: `true` sent, `false` due but not sent (the delivery transport failed, or the From address is forbidden), `null` when none was due (a single opt-in list). With `false` the contact stays `Opt-In Pending`; send the email again with [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email). <Badge type="warning" text="Changed in v6.0.11" /> Before v6.0.11 a failed send answered `ErrorCode 10` although the contact was already added as `Opt-In Pending`, and a retry answered `ErrorCode 9`. |
 
 ## Unsubscribe from a List
 
@@ -2478,6 +2487,84 @@ curl -X POST https://example.com/api.php \
 :::
 
 `RedirectURL` is the list's confirmed-page URL for `Confirm` and empty for `Reject`. `Subscriber` is the subscriber row after the change, and is empty after `Reject`.
+
+## Resend the Opt-In Confirmation Email <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="POST" /> `/api.php`
+
+Sends the double opt-in confirmation email again to a subscriber that is `Opt-In Pending` on a double opt-in list you own, for example after `subscriber.subscribe` or `subscriber.create` answered `ConfirmationEmailSent: false`. Each subscriber gets at most one successful resend every 10 minutes. A send that fails does not start that wait, so you can retry as soon as the delivery problem is fixed.
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `Subscriber.Update`
+- Rate limit: 100 requests per 60 seconds
+- Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description                           |
+|-----------|--------|----------|---------------------------------------|
+| Command   | String | Yes      | API command: `subscriber.resendconfirmation` |
+| SessionID | String | No       | Session ID obtained from login        |
+| APIKey    | String | No       | API key for authentication            |
+| ListID    | Integer | Yes     | ID of a double opt-in list you own    |
+| SubscriberID | Integer | Conditional | ID of the subscriber on that list. Either `SubscriberID` or `EmailAddress` is required; `SubscriberID` wins when both are sent |
+| EmailAddress | String | Conditional | Email address of the subscriber on that list (case-insensitive) |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "subscriber.resendconfirmation",
+    "SessionID": "your-session-id",
+    "ListID": 123,
+    "EmailAddress": "subscriber@example.com"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "SubscriberID": 456,
+  "ConfirmationEmailSent": true
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 7,
+  "Errors": [
+    {
+      "Code": 7,
+      "Message": "A confirmation email was sent to this subscriber recently"
+    }
+  ],
+  "RetryAfterSeconds": 540
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing ListID (HTTP 422)
+2: Missing SubscriberID or EmailAddress (HTTP 422)
+3: List not found, or it belongs to another account (HTTP 422)
+4: The list is not a double opt-in list (HTTP 422)
+5: Subscriber not found on the list (HTTP 422)
+6: The subscriber is not pending opt-in confirmation (HTTP 422,
+   returned with SubscriptionStatus)
+7: A confirmation email was sent to this subscriber in the last
+   10 minutes (HTTP 429, Retry-After header, returned with
+   RetryAfterSeconds)
+8: The confirmation email could not be sent (HTTP 503, returned with
+   ConfirmationEmailSent: false); the wait does not start
+```
+
+:::
 
 ## Tag a Subscriber
 
