@@ -32,7 +32,7 @@ Release in progress. Changelog will be updated upon release.
 
 ### Upgrade Notes
 
-- (To be documented)
+- **SendGrid and Mailgun plug-ins: set the webhook signing key before upgrading.** The SendGrid connector's event webhook now accepts only requests signed by SendGrid. Turn on "Signed Event Webhook" in SendGrid (Settings, Mail Settings, Event Webhook) and put the verification key it shows into `SENDGRID_WEBHOOK_VERIFICATION_KEY` in `plugins/sendgridconnector/.env`. Each bounce, spam report or unsubscribe is now suppressed for the account that sent the message, not for every account on the installation, so `SENDGRID_EMAIL_HEADER=true` must be set in `.oempro_env`, and events without an abuse ID are dropped. The Mailgun plug-in's webhooks now require Mailgun's signature: store the HTTP webhook signing key from Mailgun (Sending, Webhooks) in the plug-in's admin dashboard. Until a key is set, both webhooks refuse every request. Mailgun events for messages sent before the upgrade are not processed.
 
 ### Deprecations
 
