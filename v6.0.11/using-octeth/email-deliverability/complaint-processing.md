@@ -103,6 +103,8 @@ The POP3 processor (`cli/pop3_fbl.php`) connects to the configured mailbox, down
 
 Configure the feedback loop mailbox on the staff [Email delivery](/v6.0.11/new-user-interface/staff-email-delivery) screen (**Delivery > Email delivery**), in the **Complaints and inboxes** section. See the [Administrator Settings](#administrator-settings) section for details.
 
+The bounce mailbox also accepts complaints sent to `complaint@` your bounce domain. From v6.0.11 such a message is applied only when it is an ARF abuse report (`multipart/report; report-type=feedback-report` with `Feedback-Type: abuse`) whose original message carries the signed `bounce-…` return path Octeth wrote. The complaint suppresses the contact that return path names, only for the account that sent the message. A plain email to `complaint@`, a `not-spam` or other feedback type, an ARF report without that return path, and a report about mail sent before v6.0.11 are logged and not applied.
+
 ### PowerMTA Accounting Records
 
 When PowerMTA receives FBL reports itself, it logs each complaint as an `f` (feedback loop) accounting record. A log shipper posts these records to the `process_pmta_log_file` API command, and the PowerMTA log processor handles them. The bounce webhook does not accept complaints: it registers every row it receives as a bounce, so a log shipper set up only for bounces forwards no complaints.
@@ -120,6 +122,8 @@ If you use a third-party email delivery service, complaints are reported through
 | **Amazon SES** | SNS Complaint Notification | Amazon SES publishes complaint events to an SNS topic that Octeth subscribes to. |
 
 Each integration automatically adds the complainant's email address to the suppression list and records the complaint in the FBL reports database.
+
+From v6.0.11 Octeth acts on an Amazon SNS post only when its SNS signature verifies against a certificate served from an `sns.<region>.amazonaws.com` address. An unsigned or wrongly signed post is answered with HTTP 403 and changes nothing. When the certificate cannot be downloaded, Octeth answers HTTP 503 so that SNS retries the delivery. Do not enable raw message delivery on the SNS subscription, because a raw message carries no signature. Octeth confirms a subscription only through an Amazon SNS `ConfirmSubscription` address. An Amazon SES complaint about a campaign or autoresponder is applied only when SES names the contact the message was sent to as the complainant, and it suppresses the address only for the account that sent the message.
 
 ### Report Abuse Form
 
