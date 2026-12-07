@@ -318,27 +318,9 @@ POST https://{host}/system/mta_events/greenarrow/{token}
 GreenArrow writes its own return path and processes bounces and complaints itself. A rejection during the SMTP session is reported only as an event. So for mail sent through GreenArrow, Octeth's bounce mailbox sees nothing, and without this event feed no bounce or complaint is ever suppressed.
 :::
 
-#### Step 1: Add the event destination to greenarrow.conf
+#### Setting up GreenArrow
 
-Copy the block from the staff Bounce processing screen, or write it with your host and token:
-
-```
-event_delivery_destination octeth {
-  event_delivery_url "https://{host}/system/mta_events/greenarrow/{token}"
-  event_delivery_events delivery_attempt, bounce_all, scomp
-  event_delivery_delivery_attempt_config status_deferral=yes
-  event_delivery_format json
-  event_delivery_max_batch_size 100
-}
-```
-
-- **Events.** `delivery_attempt` gives delivered and deferred, `bounce_all` gives every bounce, and `scomp` gives complaints. Keep all three: without `bounce_all` or `scomp`, bounces or complaints are lost silently. `bounce_bad_address` is ignored, because Octeth applies its own suppression rules.
-- **Batch size.** Keep `event_delivery_max_batch_size` at or below `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` (default 1000). A larger batch gets HTTP 413 and nothing from it is queued. 100 is a good start. GreenArrow retries every request that does not get a 2xx answer, so an HTTP 503 during a queue outage loses nothing.
-- **HTTPS.** Use an `https://` URL. The token is a credential, and over plain HTTP anyone on the path can read it.
-
-Reload GreenArrow's configuration (`greenarrow config reload`) after the change.
-
-#### Step 2: Send through a GreenArrow delivery server
+[GreenArrow Engine Setup](./greenarrow) takes you through the whole setup: the Mail Class for Octeth's mail, the bounce and complaint mailboxes, the `event_delivery_destination` block for `greenarrow.conf` with what each of its settings does, and the GreenArrow delivery server in Octeth.
 
 Octeth sets `X-GreenArrow-Click-Tracking-ID` on mail it sends through a delivery server of MTA type GreenArrow, and GreenArrow returns that value as `click_tracking_id` on every event. It carries the same signed token as Octeth's own return path, so each event maps back to the campaign or autoresponder, list and subscriber, or to the email gateway message. GreenArrow's own return path (the `sender` it reports) is never used. An event without a valid `click_tracking_id` is ignored and nothing is suppressed for it, so a GreenArrow server shared with other software cannot suppress Octeth subscribers.
 

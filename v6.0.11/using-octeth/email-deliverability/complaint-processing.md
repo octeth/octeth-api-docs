@@ -137,7 +137,7 @@ The Report Abuse form provides a direct channel for recipients to complain witho
 
 ## Integrating with Third-Party MTAs
 
-When using an external MTA to deliver your emails, you need a path that brings complaint (FBL) reports back to Octeth. This section covers PowerMTA, which is the most commonly used MTA for high-volume sending.
+When using an external MTA to deliver your emails, you need a path that brings complaint (FBL) reports back to Octeth. This section covers PowerMTA, which is the most commonly used MTA for high-volume sending, and GreenArrow Engine.
 
 ::: warning The bounce webhook does not process complaints
 The bounce webhook (`/system/bounce_webhook`) registers every row it receives as a bounce, whatever its record type. It has no complaint handling. A PowerMTA `f` record posted there is recorded as a hard bounce, not as a complaint. Never forward `f` records to the bounce webhook, and do not expect a log shipper set up for bounces to deliver complaints.
@@ -259,9 +259,15 @@ PowerMTA uses the following record types in its accounting files:
 
 The `process_pmta_log_file` command accepts `d`, `b`, `rb`, `f` and `r` records. The bounce webhook treats every row as a bounce.
 
+### GreenArrow Engine <Badge type="tip" text="New in v6.0.11" />
+
+GreenArrow Engine receives complaint reports in its own spam complaint mailbox and posts each one to Octeth as an `scomp` event, through the same event destination that reports its bounces. Octeth matches the complaint to the original message by the signed `click_tracking_id` GreenArrow returns, and suppresses the address for the account that sent it. Register GreenArrow's spam complaint mailbox, not Octeth's **FBL Incoming Email Address**, with the feedback loop programs, because GreenArrow writes its own Return-Path and complaint reports follow the mail to GreenArrow.
+
+See [GreenArrow Engine Setup](./greenarrow) for the mailbox, the event destination block and the delivery server settings. Keep `scomp` in the destination's `event_delivery_events`, or complaints about mail sent through GreenArrow never reach Octeth.
+
 ### Integrating with Other MTAs
 
-If you use an MTA other than PowerMTA, deliver complaints to Octeth in one of these ways:
+If you use an MTA other than PowerMTA or GreenArrow Engine, deliver complaints to Octeth in one of these ways:
 
 1. **Forward the FBL report emails** to the **FBL Incoming Email Address** and process them through the [email pipe](#email-pipe-direct-fbl) or [POP3 mailbox polling](#pop3-mailbox-polling). Octeth identifies the subscriber from the `X-MessageID` header of the original message.
 2. **Post complaint records to `process_pmta_log_file`** in the format shown in [Step 2](#step-2-post-f-records-to-process-pmta-log-file), with `event_type` set to `f` and `originator` set to the return-path address Octeth used for the original email.
