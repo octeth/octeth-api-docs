@@ -265,9 +265,15 @@ GreenArrow Engine receives complaint reports in its own spam complaint mailbox a
 
 See [GreenArrow Engine Setup](./greenarrow) for the mailbox, the event destination block and the delivery server settings. Keep `scomp` in the destination's `event_delivery_events`, or complaints about mail sent through GreenArrow never reach Octeth.
 
+### KumoMTA <Badge type="tip" text="New in v6.0.11" />
+
+KumoMTA logs every complaint report it receives as a `Feedback` record, and its log hook posts the record to Octeth's MTA event endpoint, `/system/mta_events/kumomta`. Octeth reads the original recipient and return path from the report, matches the complaint to the original message, and suppresses the address for the account that sent it. The report's own sender and recipient (the reporting ISP and your complaint mailbox) are never suppressed.
+
+KumoMTA logs a report only when the receiving domain is a listener domain with `log_arf` set, so point the MX of the domain you register with the feedback loop programs at KumoMTA. See [KumoMTA Integration](./bounce-processing#kumomta-integration) for the log hook, the listener domain and the `Feedback` and `OOB` record details.
+
 ### Integrating with Other MTAs
 
-If you use an MTA other than PowerMTA or GreenArrow Engine, deliver complaints to Octeth in one of these ways:
+If you use an MTA other than PowerMTA, GreenArrow Engine or KumoMTA, deliver complaints to Octeth in one of these ways:
 
 1. **Forward the FBL report emails** to the **FBL Incoming Email Address** and process them through the [email pipe](#email-pipe-direct-fbl) or [POP3 mailbox polling](#pop3-mailbox-polling). Octeth identifies the subscriber from the `X-MessageID` header of the original message.
 2. **Post complaint records to `process_pmta_log_file`** in the format shown in [Step 2](#step-2-post-f-records-to-process-pmta-log-file), with `event_type` set to `f` and `originator` set to the return-path address Octeth used for the original email.
