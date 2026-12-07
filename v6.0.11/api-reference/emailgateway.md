@@ -1605,7 +1605,7 @@ Note that the public variant (`emailgateway.getevents.public`) still requires `D
 | RetrieveCount | Integer | Yes      | Number of records to retrieve (1 to 100). A larger value returns 100 |
 | StartDate     | String  | No       | Start date filter (Y-m-d format)                         |
 | EndDate       | String  | No       | End date filter (Y-m-d format)                           |
-| Event         | String  | No       | Filter by event type (delivery, bounce, open, click, etc.) |
+| Event         | String  | No       | Filter by event type (delivery, bounce, open, click, etc.). `deferred` (new in v6.0.11) returns the deferrals reported through the [MTA event endpoint](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint). Deferrals are returned only when you filter for them by name: a request with no `Event` filter returns the same events as before |
 | Query         | String  | No       | Search query string, at most 256 bytes                   |
 | MessageID     | String  | No       | A `MessageID` returned by the send endpoint, at most 256 bytes. Without `ExactMessageID` it is matched as free text anywhere in the event |
 | ExactMessageID | Boolean | No      | Since v6.0.2. `true` matches `MessageID` exactly against the message's ID, so only that message's events are returned. Without it `MessageID` keeps its free-text behaviour |
@@ -2428,7 +2428,7 @@ Data is read from the ClickHouse event store in chunks of 1,000 rows. Each chunk
 | SessionID | String  | No       | Session ID obtained from login                                                                                                         |
 | APIKey    | String  | No       | API key for authentication                                                                                                             |
 | DomainID  | Integer | No       | Scope to a single sender domain. Omit (or pass `0`) to export across all of the caller's gateway domains                               |
-| Event     | String  | No       | Filter by event type. Possible values: same as [`emailgateway.getevents`](#get-email-gateway-events) — `accepted`, `rejected`, `delivered`, `bounced`, `opened`, `clicked`, `unsubscribed`, `complained`, `accepted-by-oempro`, `accepted-by-mta`, `rejected-by-oempro`, `rejected-by-mta` |
+| Event     | String  | No       | Filter by event type. Possible values: same as [`emailgateway.getevents`](#get-email-gateway-events) — `accepted`, `rejected`, `delivered`, `bounced`, `opened`, `clicked`, `unsubscribed`, `complained`, `accepted-by-oempro`, `accepted-by-mta`, `rejected-by-oempro`, `rejected-by-mta`, and from v6.0.11 `deferred`, which is exported only when you filter for it |
 | MessageID | String  | No       | Filter by message-id (takes precedence over `Query` when both are supplied)                                                            |
 | Query     | String  | No       | Free-text search across message metadata (subject, from, to, IP, MX host, SMTP response, etc.). Ignored when `MessageID` is supplied   |
 | StartDate | String  | No       | Start date (`Y-m-d` strict). Defaults to 30 days ago. Invalid formats fall back to the default                                         |

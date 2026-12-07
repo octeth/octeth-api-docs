@@ -262,6 +262,36 @@ This is useful for manually processing bounces from external sources that are no
 
 When using an external MTA (mail transfer agent) to deliver your emails, you need to configure the MTA to report bounce information back to Octeth. This section covers integration with popular MTAs.
 
+### MTA Event Endpoint <Badge type="tip" text="New in v6.0.11" />
+
+Octeth accepts delivery feedback from PowerMTA, KumoMTA and GreenArrow Engine on one endpoint, and applies it to every kind of message: campaigns, autoresponders, journeys and email gateway sends.
+
+```
+POST https://{host}/system/mta_events/{source}
+```
+
+`{source}` is `pmta`, `kumomta` or `greenarrow`. The body is one JSON object (one event record) or a JSON array of records in the MTA's own format.
+
+- **Authentication.** Every request must carry the `X-Octeth-Signature` header with the bounce webhook secret (`BOUNCE_WEBHOOK_SECRET`, shown on the staff Bounce processing screen). This endpoint always requires it, whatever `BOUNCE_WEBHOOK_AUTH_ENABLED` says. A missing or wrong value gets HTTP 401 and is counted like a refused bounce POST. GreenArrow Engine cannot add a custom header, so a GreenArrow server needs the URL token that a later release adds.
+- **Batch size.** A request may hold up to `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` records (default 1000). Above that the endpoint answers HTTP 413 and queues nothing.
+- **Responses.** HTTP 200 once every event is queued. HTTP 503 when the queue is unavailable: retry the request. HTTP 400 when the body is not JSON. HTTP 404 for an unknown source.
+- **Retries are safe.** A retried request does not apply an event twice.
+
+| Event | PowerMTA record | KumoMTA record | GreenArrow event | What Octeth does |
+|---|---|---|---|---|
+| Delivered | `d` | `Delivery` | `delivery_attempt` with status `success` | Counts the message as delivered (campaign and autoresponder Delivered, sender domain counter). For gateway messages it also records a `delivered` event and sends the delivery webhook. |
+| Deferred | `t`, `tq` | `TransientFailure` | `delivery_attempt` with status `deferral` | Records a `deferred` event for gateway messages. Nothing is suppressed. |
+| Bounced | `b`, `rb` | `Bounce`, `Expiration`, `AdminBounce` | `bounce_all` | Hard bounces suppress the recipient. Soft and policy bounces are counted and not suppressed. |
+| Complained | `f` | `Feedback` | `scomp` | Suppresses the recipient, records the complaint and, for gateway messages, a `complained` event. |
+
+Octeth decides whether a bounce is hard from the enhanced status code (for example `5.1.1` is hard, `5.2.2` mailbox full is soft, `5.7.1` policy is a block and is not suppressed). When the code says only `5.0.0` or is missing, it uses the MTA's own category: PowerMTA `bounceCat`, KumoMTA `bounce_classification`, GreenArrow `bounce_type`.
+
+Octeth matches each event to its message through the return path it sets on every send (`eg-…` for gateway messages, `bounce-…` for campaigns and autoresponders). Events for messages Octeth did not send are ignored. Keep the MTA reporting the envelope sender (PowerMTA `orig`, KumoMTA `sender`). A KumoMTA complaint report that does not name the original recipient is ignored.
+
+Do not send the same records to this endpoint and to `/system/bounce_webhook` or `process_pmta_log_file`: each path applies them, so bounces and delivered counts would be recorded twice.
+
+The `oempro_mta_events_processor` worker applies the queued events. Events it cannot read or apply are kept in the `mta.events.normalized.dlq` RabbitMQ queue for inspection.
+
 ### PowerMTA Integration
 
 [PowerMTA](https://www.sparkpost.com/powermta/) is a high-performance MTA commonly used for large-scale email delivery. The integration uses PowerMTA's accounting files and [Logstash](https://www.elastic.co/logstash) to forward bounce data to Octeth's webhook endpoint.

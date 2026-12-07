@@ -28,6 +28,12 @@ When the double opt-in confirmation email fails to send (the delivery transport 
 
 [`journey.actions.update`](/v6.0.11/api-reference/journeys#update-journey-actions) now stores a [YesNo](/v6.0.11/api-reference/journey-actions#yesno) action's branch actions under `Actions.True` and `Actions.False`, the keys a Decision uses (`Actions.Yes` and `Actions.No` are still accepted when those are absent), and validates and numbers them like a Decision's. Before v6.0.11 every save deleted the actions under a YesNo step, added a backslash before each quote in its criteria, replaced an array `CriteriaRight` with `or` and replaced an operator outside the documented list with `Is`. The criteria are now stored as sent; an array `CriteriaRight` is kept only for an `Opens` or `Clicks` condition. There is no flag for the old answer: it lost data on every save (octeth/oempro#4523).
 
+### Delivery feedback from the MTA event endpoint
+
+- [`emailgateway.getevents`](/v6.0.11/api-reference/emailgateway#get-email-gateway-events) accepts `Event=deferred`. Before v6.0.11 that value was not recognized, so the filter was ignored and every event was returned. Requests without an `Event` filter, the CSV export without one, and `emailgateway.aggrevents` leave deferrals out and are unchanged.
+- An MTA complaint for a gateway message now writes a `complained` event, through both the new [MTA event endpoint](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint) and `process_pmta_log_file` (`f` records). Event listings, complaint counts in the account risk score and the operator complaint-rate alert include these complaints.
+- `process_pmta_log_file` `d` records for autoresponder messages now increase the autoresponder's Delivered count (octeth/oempro#4148).
+
 ## Upgrade checklist
 
 - If your integration retries `subscriber.subscribe` on `ErrorCode 10`, or `subscriber.create` on HTTP 422, read `ConfirmationEmailSent` on success instead, and call `subscriber.resendconfirmation` when it is `false`.
