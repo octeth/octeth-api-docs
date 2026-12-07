@@ -1471,6 +1471,8 @@ The Journey Builder's own save path shares this implementation, so a canvas save
 
 **`OrderNo` numbering (changed in v6.0.1):** saving numbers every action of the journey in one depth-first sequence: a Decision, then its Yes branch, then its No branch, then the actions after the Decision. A child's `OrderNo` is always higher than its parent's. Before v6.0.1, numbering restarted at 1 inside every Decision branch. The `OrderNo` values of branch actions returned by this command and by `journey.get` change accordingly. The response shape and the order of siblings are unchanged. Journeys saved before v6.0.1 keep their per-branch numbers until they are saved again.
 
+**YesNo branches (changed in v6.0.11):** a YesNo action's branches are stored, numbered and validated like a Decision's. Before v6.0.11 a save deleted every action under a YesNo step. See [YesNo](./journey-actions#yesno).
+
 ## Update Actions Published Status
 
 <Badge type="info" text="PATCH" /> `/api/v1/journey.actions.published`

@@ -323,8 +323,8 @@ instead.
   "CriteriaRight": "@gmail",
   "CriteriaOption": "",
   "Actions": {
-    "Yes": [],
-    "No": []
+    "True": [],
+    "False": []
   }
 }
 ```
@@ -338,8 +338,10 @@ instead.
 | CriteriaOperator | Set the operator to compare left to the right. It can be `Contains`, `Does not contain`, `Begins with`, `Ends with`, `Equals to`, `Is greater than`, `Is smaller than`, `Is before`, `Is after`, `Is set`, `Is not set`, `Is`, `Is not`, `At most`, `At least`, `Only`           |
 | CriteriaRight    | It can be any value or an array of campaign or autoresponder ID numbers. If you are going to provide campaign ID numbers, ID numbers should have a prefix `c`. For autoresponders, prefix `a`. Example: `['c100', 'c101']` for campaigns, `['a100', 'a101']` for autoresponders. |
 | CriteriaOption   | This parameter accepts `any` or `all`. It defines how to match campaign or autoresponder opens or clicks.                                                                                                                                                                        |
-| Actions.Yes      | The array of action objects in case of `Yes` condition.                                                                                                                                                                                                                          |
-| Actions.No       | The array of action objects in case of `No` condition.                                                                                                                                                                                                                           |
+| Actions.True     | The array of action objects in case of `Yes` condition. The older key `Actions.Yes` is still accepted when `Actions.True` is absent.                                                                                                                                             |
+| Actions.False    | The array of action objects in case of `No` condition. The older key `Actions.No` is still accepted when `Actions.False` is absent.                                                                                                                                              |
+
+**Branches and stored values (changed in v6.0.11):** `journey.actions.update` now stores and keeps a YesNo action's branch actions, under the same `Actions.True` and `Actions.False` keys a Decision uses. Before v6.0.11 the command never stored the actions of either branch and deleted the ones already stored, so saving a journey removed everything under its YesNo steps. Branch actions are validated like a Decision's (webhook URL, WebhookSecurity, object ownership and ActionID). `CriteriaLeft`, `CriteriaRight`, `CriteriaOperator` and `CriteriaOption` are stored as sent: before v6.0.11 each quote gained a backslash on every save, an array `CriteriaRight` was replaced by `or`, and an operator outside the list above was replaced by `Is`. An array `CriteriaRight` is kept only for an `Opens` or `Clicks` condition; for any other field it is still replaced by `or`. `CriteriaOperator` still defaults to `Is` and `CriteriaOption` to `any` when they are missing.
 
 ## `Decision`
 
