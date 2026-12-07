@@ -24,6 +24,10 @@ The Amazon SES plugin's SNS endpoints (`/plugins/amazonses/sns/delivery`, `/boun
 
 A caller authenticated as the user (a user API key or a `SessionID`) must now send `CurrentPassword` to change `EmailAddress` or `Username` with [`user.update`](/v6.0.11/api-reference/users#changing-the-email-address-or-username) while `USER_UPDATE_REQUIRE_CURRENT_PASSWORD` is on, as it already had to for `Password`. Without it the call answers `ErrorCode 9` and nothing is saved. Resending the stored values unchanged needs no password. A wrong `CurrentPassword` now also counts as a failed sign-in for the account's username, so repeated wrong values answer `ErrorCode 429` until the lock expires, whatever the setting says. After an email change the previous address receives a notice. Admin-authenticated calls are not asked for the password. Before v6.0.11 a user API key could change the account email with no password (octeth/oempro#4598).
 
+### UpdateRows() accepts a raw SET expression only as a DatabaseExpression
+
+`UpdateRows()` in the database layer used to read an array field value as `array(<ignored>, <expression>)` and write the expression into the SET clause unquoted. It now accepts a raw expression only wrapped in the `DatabaseExpression` class, for example `array('TotalDelivered' => new DatabaseExpression('TotalDelivered + 1'))`. Any other array or object value refuses the whole update: nothing is written, the call returns false, and the error log records "Refused an UpdateRows() SET value that is an array or object". In-tree code is migrated. A custom plugin that passes `array(false, '<expression>')` to an update must switch to `new DatabaseExpression('<expression>')`. The public `unsubscribe.php` form now takes only `CustomField<ID>` keys from `FormValue_Fields`, and `Subscriber.Unsubscribe` refuses a non-numeric `ListID`, `SubscriberID`, `CampaignID` or `AutoResponderID` with the error code that parameter already answers when it names no record (octeth/oempro#4608).
+
 ## Tier 2: shape and value changes
 
 ### A failed opt-in confirmation email no longer fails the subscription
@@ -55,6 +59,7 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 - If you import contacts into double opt-in lists with confirmation emails on, or run a form that collects more than 1,000 signups an hour for one account, raise `OPTIN_CONFIRMATION_LIMIT_PER_USER` before upgrading.
 - If you call `journey.actions.update` with YesNo actions, send their branch actions under `actions.true` and `actions.false` (or `yes` and `no`). A YesNo branch you leave out or send empty now removes its stored actions, as it does for a Decision.
 - If an integration changes a user's own email address or username through `user.update` with a user API key or session, send `CurrentPassword` with it.
+- If you run a custom plugin, search its log for "Refused an UpdateRows() SET value" after upgrading, and wrap any raw SET expression it names in `DatabaseExpression`.
 
 ---
 
