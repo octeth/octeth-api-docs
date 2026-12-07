@@ -298,7 +298,7 @@ Octeth derives the signature key from `OEMPRO_PASSWORD_SALT`. When that value is
 
 A bounce or complaint is applied only when its recipient is an address the matched message was sent to, and a complaint suppresses the address only for the account that sent the message. Octeth removes `X-Octeth-Token` and `X-GreenArrow-Click-Tracking-ID` headers from every message it sends, so a sender cannot set them.
 
-If an MTA or log parser matches the campaign return path with a fixed pattern of six numbers, allow a seventh segment of ten hexadecimal characters.
+From v6.0.11 the campaign and autoresponder return path has the form `bounce-b2-<six IDs>-<signature>@<bounce domain>`: the marker `b2`, six IDs in lower-case base 36 (digits and the letters a to z), and a signature of ten hexadecimal characters, all separated by hyphens. The local part is at most 62 characters, within the 64 that SMTP allows. If an MTA or log parser matches the campaign return path with a fixed pattern of six numbers, change it to accept letters as well as digits, or match `bounce-` followed by any run of letters, digits and hyphens. Octeth still reads mail sent in the earlier formats.
 
 Do not send the same records to this endpoint and to `/system/bounce_webhook` or `process_pmta_log_file`: each path applies them, so bounces and delivered counts would be recorded twice.
 

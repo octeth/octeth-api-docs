@@ -60,6 +60,10 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 
 Octeth now removes every `X-GreenArrow-*` header a sender adds (an email gateway `headers` value, a custom header on a campaign or template) from every message, on every delivery server type. On a delivery server with `MtaType` `greenarrow`, Octeth then adds its own `X-GreenArrow-MtaID`, `X-GreenArrow-InstanceID`, `X-GreenArrow-Click-Tracking-ID` and `X-GreenArrow-MailClass`, with `TrackClicks: no` and `TrackOpens: no`. Before v6.0.11 a sender's `X-GreenArrow-*` headers went out as sent, so a sender could pick a GreenArrow pool. [`deliveryserver.create`](/v6.0.11/api-reference/deliveryservers#create-a-delivery-server) and [`deliveryserver.update`](/v6.0.11/api-reference/deliveryservers#update-a-delivery-server) accept the new optional `MtaType`, `MtaPool` and `MtaMailClass`, and `ConnectionParams` in `deliveryserver.get` and `deliveryservers.get` gains `mta_type`, `pool` and `mail_class` only for a server whose type is `greenarrow`, so responses for existing servers do not change (octeth/oempro#4152).
 
+### Campaign return path uses base 36 IDs
+
+The envelope sender of campaign and autoresponder mail changes from `bounce-<six numbers>@<bounce domain>` to `bounce-b2-<six IDs>-<signature>@<bounce domain>`, with each ID in lower-case base 36 and a signature of ten hexadecimal characters. The old numbers grew two to three digits per ID and could pass the 64-character limit SMTP sets on the local part, so a receiving server could reject or rewrite the address and the bounce would not be attributed. The new local part is at most 62 characters. Bounces, deliveries and complaints for mail sent in the earlier format are still applied, under the rules on the [bounce processing page](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint) (octeth/oempro#4563).
+
 ## Upgrade checklist
 
 - If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
@@ -70,6 +74,7 @@ Octeth now removes every `X-GreenArrow-*` header a sender adds (an email gateway
 - If you run a custom plugin, search its log for "Refused an UpdateRows() SET value" after upgrading, and wrap any raw SET expression it names in `DatabaseExpression`.
 - If you route mail to GreenArrow pools by adding `X-GreenArrow-MtaID` yourself, set the pool on the delivery server with `MtaType` `greenarrow` and `MtaPool` instead.
 - If you run a custom unsubscribe form that posts to `unsubscribe.php`, make it send `FormValue_EmailAddress` and `FormValue_ListID`: a subscriber ID alone is refused.
+- If an MTA rule, log parser or mailbox filter matches the campaign return path with a pattern of digits only, allow letters and the `b2-` marker, see [bounce processing](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint).
 
 ---
 
