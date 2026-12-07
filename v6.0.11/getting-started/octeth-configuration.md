@@ -2007,6 +2007,22 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     Introduced in v6.0.8 (issue #4033). The default is `enforce` from v6.0.9 (issue #4230).
 
+63. **Double Opt-In Confirmation Email Limits**
+
+    ```bash
+    OPTIN_CONFIRMATION_LIMIT_PER_USER=1000         # Most double opt-in confirmation emails one account may send per window (default: 1000, 0 disables)
+    OPTIN_CONFIRMATION_LIMIT_WINDOW_SECONDS=3600   # Window of that limit in seconds (default: 3600)
+    OPTIN_CONFIRMATION_RESEND_LIMIT=3              # Most subscriber.resendconfirmation resends to one subscriber in 30 days (default: 3)
+    ```
+
+    Every double opt-in confirmation email an account sends counts against one budget per account, in a fixed window kept in Redis: `subscriber.subscribe`, `subscriber.create`, imports with confirmation emails on, subscription forms and `subscriber.resendconfirmation`. The list owner writes the confirmation email and chooses the addresses, so without a budget an account could use confirmation emails to mail any address outside its sending limits. Over the budget the email is skipped and the subscriber is still saved as `Opt-In Pending`: the API answers `ConfirmationEmailSent: false`, a warning tagged `[OPTIN_CONFIRMATION_LIMIT]` is logged with the user and list, and the skip is counted per account and day in Redis for 90 days. An import that passes the budget leaves its remaining rows without an email, so raise the budget before a large import with confirmation emails on, and send the missing emails later with `subscriber.resendconfirmation`. The default is far above what a real signup form produces, one email per signup. `0` disables the budget. If Redis cannot be reached, the email is sent.
+
+    `subscriber.resendconfirmation` also allows one resend per subscriber every 10 minutes and at most `OPTIN_CONFIRMATION_RESEND_LIMIT` resends per subscriber in 30 days. Unlike the account budget, these refuse the resend when Redis cannot be reached. A value below `1` counts as `1`.
+
+    Read on every web request, so a change applies at once to the API and forms. Import workers read it when they start.
+
+    Introduced in v6.0.11 (issue #4456).
+
 
 ::: warning Important
 The `.oempro_env` file contains sensitive credentials. Never commit this file to version control or share it publicly. Keep secure backups in encrypted storage.

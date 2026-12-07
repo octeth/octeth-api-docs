@@ -195,7 +195,7 @@ curl -X POST https://example.com/api/v1/subscriber.create \
 
 `Suppressed` is `true` when a send to this list would drop the address. See [Get a Subscriber](#get-a-subscriber) for the full definition (changed in v6.0.1).
 
-<Badge type="tip" text="New in v6.0.11" /> `ConfirmationEmailSent` reports the double opt-in confirmation email: `true` when it was sent, `false` when one was due but was not sent (the delivery transport failed, or the From address is on the forbidden From addresses list), and `null` when none was due (no `SendConfirmationEmail`, a single opt-in list, or a status other than `Opt-In Pending`). With `false` the subscriber is created as `Opt-In Pending`, and [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email) sends the email again.
+<Badge type="tip" text="New in v6.0.11" /> `ConfirmationEmailSent` reports the double opt-in confirmation email: `true` when it was sent, `false` when one was due but was not sent (the delivery transport failed, the From address is on the forbidden From addresses list, or the account reached its confirmation email limit, `OPTIN_CONFIRMATION_LIMIT_PER_USER`), and `null` when none was due (no `SendConfirmationEmail`, a single opt-in list, or a status other than `Opt-In Pending`). With `false` the subscriber is created as `Opt-In Pending`, and [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email) sends the email again.
 
 <Badge type="warning" text="Changed in v6.0.11" /> A confirmation email that fails to send no longer fails the call. Before v6.0.11 the subscriber was created, but the call answered HTTP 422 with an empty `Errors` array, skipped statistics, web services, auto responders, list behaviours and journeys, and every retry was refused as a duplicate (error 20). A failure with no more specific code now answers error 29 instead of an empty `Errors` array.
 
@@ -416,7 +416,7 @@ curl -X POST https://example.com/api.php \
 | Field | Description |
 |-------|-------------|
 | PreviousSubscriptionStatus | <Badge type="tip" text="New in v6.0.6" /> The address's status on the list before the call. On success it is empty for a new contact and `Unsubscribed` when `UpdateIfUnsubscribed=true` re-subscribed it. Returned as `Unsubscribed` with `ErrorCode 12`. |
-| ConfirmationEmailSent | <Badge type="tip" text="New in v6.0.11" /> Whether the first list's double opt-in confirmation email went out: `true` sent, `false` due but not sent (the delivery transport failed, or the From address is forbidden), `null` when none was due (a single opt-in list). With `false` the contact stays `Opt-In Pending`; send the email again with [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email). <Badge type="warning" text="Changed in v6.0.11" /> Before v6.0.11 a failed send answered `ErrorCode 10` although the contact was already added as `Opt-In Pending`, and a retry answered `ErrorCode 9`. |
+| ConfirmationEmailSent | <Badge type="tip" text="New in v6.0.11" /> Whether the first list's double opt-in confirmation email went out: `true` sent, `false` due but not sent (the delivery transport failed, the From address is forbidden, or the account reached its confirmation email limit), `null` when none was due (a single opt-in list). With `false` the contact stays `Opt-In Pending`; send the email again with [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email). <Badge type="warning" text="Changed in v6.0.11" /> Before v6.0.11 a failed send answered `ErrorCode 10` although the contact was already added as `Opt-In Pending`, and a retry answered `ErrorCode 9`. |
 
 ## Unsubscribe from a List
 
@@ -2492,7 +2492,7 @@ curl -X POST https://example.com/api.php \
 
 <Badge type="info" text="POST" /> `/api.php`
 
-Sends the double opt-in confirmation email again to a subscriber that is `Opt-In Pending` on a double opt-in list you own, for example after `subscriber.subscribe` or `subscriber.create` answered `ConfirmationEmailSent: false`. Each subscriber gets at most one successful resend every 10 minutes. A send that fails does not start that wait, so you can retry as soon as the delivery problem is fixed.
+Sends the double opt-in confirmation email again to a subscriber that is `Opt-In Pending` on a double opt-in list you own, for example after `subscriber.subscribe` or `subscriber.create` answered `ConfirmationEmailSent: false`. Each subscriber gets at most one successful resend every 10 minutes and at most 3 in 30 days (`OPTIN_CONFIRMATION_RESEND_LIMIT`), and each resend counts against the account's confirmation email limit (`OPTIN_CONFIRMATION_LIMIT_PER_USER`). A send that fails, or that the account limit stops, does not count and does not start the wait, so you can retry as soon as the problem is fixed. When the limits cannot be checked (Redis is unreachable), the resend is refused.
 
 ::: tip API Usage Notes
 - Authentication required: User API Key
@@ -2560,8 +2560,14 @@ curl -X POST https://example.com/api.php \
 7: A confirmation email was sent to this subscriber in the last
    10 minutes (HTTP 429, Retry-After header, returned with
    RetryAfterSeconds)
-8: The confirmation email could not be sent (HTTP 503, returned with
+8: The confirmation email could not be sent, or the resend limits
+   cannot be checked right now (HTTP 503, returned with
    ConfirmationEmailSent: false); the wait does not start
+9: The account reached its confirmation email limit (HTTP 429,
+   Retry-After header, returned with RetryAfterSeconds and
+   ConfirmationEmailSent: false); the wait does not start
+10: The subscriber already had the most resends allowed in 30 days
+   (HTTP 429, Retry-After header, returned with RetryAfterSeconds)
 ```
 
 :::
