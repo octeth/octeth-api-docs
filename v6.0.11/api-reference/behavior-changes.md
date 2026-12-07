@@ -20,6 +20,10 @@ If this notice is still here when the release ships, there were no observable AP
 
 The Amazon SES plugin's SNS endpoints (`/plugins/amazonses/sns/delivery`, `/bounce` and `/complaint`) now act on a message only when Amazon SNS signed it and its topic is one this install uses for that event: the region's SNS Topic Delivery, Bounce or Complaint ARN in the plugin settings, or `ARN_SNS_TOPIC_DELIVERY`, `ARN_SNS_TOPIC_BOUNCE` and `ARN_SNS_TOPIC_COMPLAINT` in the plugin's `.env` file. A message from any other topic, a subscription confirmation included, is answered with 403 and logged as "Rejected a signed SNS message from a topic not configured for this event". When no topic is configured for an event, every message for that event is refused. The endpoints also refuse a message whose `Timestamp` is more than 65 minutes old or more than 5 minutes in the future, so keep the host clock in sync, and fetch the signing certificate only from a regional SNS host (`sns.us-east-1.amazonaws.com`, or `.amazonaws.com.cn` in China). Before v6.0.11 any message posted to these endpoints was processed (octeth/oempro#4566, octeth/oempro#4589).
 
+### `user.update` needs `CurrentPassword` to change the email address or username
+
+A caller authenticated as the user (a user API key or a `SessionID`) must now send `CurrentPassword` to change `EmailAddress` or `Username` with [`user.update`](/v6.0.11/api-reference/users#changing-the-email-address-or-username) while `USER_UPDATE_REQUIRE_CURRENT_PASSWORD` is on, as it already had to for `Password`. Without it the call answers `ErrorCode 9` and nothing is saved. Resending the stored values unchanged needs no password. A wrong `CurrentPassword` now also counts as a failed sign-in for the account's username, so repeated wrong values answer `ErrorCode 429` until the lock expires, whatever the setting says. After an email change the previous address receives a notice. Admin-authenticated calls are not asked for the password. Before v6.0.11 a user API key could change the account email with no password (octeth/oempro#4598).
+
 ## Tier 2: shape and value changes
 
 ### A failed opt-in confirmation email no longer fails the subscription
@@ -50,6 +54,7 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 - If your integration retries `subscriber.subscribe` on `ErrorCode 10`, or `subscriber.create` on HTTP 422, read `ConfirmationEmailSent` on success instead, and call `subscriber.resendconfirmation` when it is `false`.
 - If you import contacts into double opt-in lists with confirmation emails on, or run a form that collects more than 1,000 signups an hour for one account, raise `OPTIN_CONFIRMATION_LIMIT_PER_USER` before upgrading.
 - If you call `journey.actions.update` with YesNo actions, send their branch actions under `actions.true` and `actions.false` (or `yes` and `no`). A YesNo branch you leave out or send empty now removes its stored actions, as it does for a Decision.
+- If an integration changes a user's own email address or username through `user.update` with a user API key or session, send `CurrentPassword` with it.
 
 ---
 

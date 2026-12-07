@@ -626,7 +626,7 @@ curl -X POST https://example.com/api.php \
 | EmailAddress | String | No | New email address |
 | Username | String | No | New username |
 | Password | String | No | New password (will be hashed) |
-| CurrentPassword | String | Conditional | The account's current password. Always verified when supplied (`ErrorCode 10` when wrong). Required alongside `Password` when `USER_UPDATE_REQUIRE_CURRENT_PASSWORD` is on and the caller is authenticated as the user, otherwise `ErrorCode 9`. An admin-authenticated caller is never asked for it. Added in v6.0.0 |
+| CurrentPassword | String | Conditional | The account's current password. Always verified when supplied (`ErrorCode 10` when wrong). Required alongside `Password` when `USER_UPDATE_REQUIRE_CURRENT_PASSWORD` is on and the caller is authenticated as the user, otherwise `ErrorCode 9`. An admin-authenticated caller is never asked for it. Added in v6.0.0. <Badge type="warning" text="Changed in v6.0.11" /> Also required when `EmailAddress` or `Username` changes, and a wrong value counts toward the sign-in lock (`ErrorCode 429`), see [Changing the email address or username](#changing-the-email-address-or-username) |
 | FirstName | String | No | First name |
 | LastName | String | No | Last name |
 | CompanyName | String | No | Company name |
@@ -707,10 +707,11 @@ curl -X POST https://example.com/api.php \
 4: Invalid 2FA code
 5: User not found
 6: Email address or username already exists
-9: CurrentPassword is required to change the password (v6.0.0), or to turn off two-factor authentication with Cancel2FA (v6.0.10)
+9: CurrentPassword is required to change the password (v6.0.0), or to turn off two-factor authentication with Cancel2FA (v6.0.10), or to change the email address or username (v6.0.11)
 10: CurrentPassword is incorrect (v6.0.0)
 11: Password must be a string (v6.0.0)
 12: The account could not be updated, no change was saved (v6.0.4)
+429: Too many wrong CurrentPassword values or failed sign-ins for this username, try again later (v6.0.11)
 ```
 
 :::
@@ -722,6 +723,21 @@ The call that enables two-factor authentication (`Enable2FA=true` with a valid `
 ::: tip Clearing a field (v6.0.2)
 `user.update` skips an empty value for the contact and address fields, so a field could not be blanked. Send `ClearEmptyFields: true` with the fields to clear set to an empty string, for example `{"Command": "user.update", "UserID": 123, "CompanyName": "", "ClearEmptyFields": true}`. Only fields present in the request are cleared. A call without the flag behaves exactly as before.
 :::
+
+### Changing the email address or username
+
+<Badge type="warning" text="Changed in v6.0.11" />
+
+A caller authenticated as the user (a user API key or a `SessionID`) must send `CurrentPassword` to change `EmailAddress` or `Username` while `USER_UPDATE_REQUIRE_CURRENT_PASSWORD` is on, the same rule that applies to `Password`. Without it the call answers `ErrorCode 9` and nothing is saved.
+
+```json
+{"Command": "user.update", "UserID": 123, "EmailAddress": "new@example.com", "CurrentPassword": "the-current-password"}
+```
+
+- Sending the stored email address (compared without regard to case) or the stored username unchanged needs no password, so a client that resends the whole profile keeps working.
+- A supplied `CurrentPassword` is always verified. A wrong one answers `ErrorCode 10` and counts as a failed sign-in for the account's username. After repeated failures the call answers `ErrorCode 429` until the lock expires, also when the setting is off. The lock is shared with `user.login`.
+- After a successful email change, the previous address receives a notice with the new address in masked form (`j***@example.com`), the time in UTC and the IP address of the request. A notice that cannot be sent is logged and does not fail the call.
+- An admin-authenticated caller is not asked for the password. The previous address still receives the notice.
 
 ### Per-channel delivery server override
 
