@@ -56,6 +56,10 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 
 [`journey.action.subscribers`](/v6.0.11/api-reference/journeys#browse-mode) accepts an opt-in `Browse` parameter that lists who reached any journey step, not only a Send email step, with a `SearchTerm` and `CompletionDate` ordering, and answers with `ActionType` (octeth/oempro#4516). Requests without it return exactly what they did before.
 
+### Custom `X-GreenArrow-*` headers are removed from outgoing mail
+
+Octeth now removes every `X-GreenArrow-*` header a sender adds (an email gateway `headers` value, a custom header on a campaign or template) from every message, on every delivery server type. On a delivery server with `MtaType` `greenarrow`, Octeth then adds its own `X-GreenArrow-MtaID`, `X-GreenArrow-InstanceID`, `X-GreenArrow-Click-Tracking-ID` and `X-GreenArrow-MailClass`, with `TrackClicks: no` and `TrackOpens: no`. Before v6.0.11 a sender's `X-GreenArrow-*` headers went out as sent, so a sender could pick a GreenArrow pool. [`deliveryserver.create`](/v6.0.11/api-reference/deliveryservers#create-a-delivery-server) and [`deliveryserver.update`](/v6.0.11/api-reference/deliveryservers#update-a-delivery-server) accept the new optional `MtaType`, `MtaPool` and `MtaMailClass`, and `ConnectionParams` in `deliveryserver.get` and `deliveryservers.get` gains `mta_type`, `pool` and `mail_class` only for a server whose type is `greenarrow`, so responses for existing servers do not change (octeth/oempro#4152).
+
 ## Upgrade checklist
 
 - If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
@@ -64,6 +68,7 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 - If you call `journey.actions.update` with YesNo actions, send their branch actions under `actions.true` and `actions.false` (or `yes` and `no`). A YesNo branch you leave out or send empty now removes its stored actions, as it does for a Decision.
 - If an integration changes a user's own email address or username through `user.update` with a user API key or session, send `CurrentPassword` with it.
 - If you run a custom plugin, search its log for "Refused an UpdateRows() SET value" after upgrading, and wrap any raw SET expression it names in `DatabaseExpression`.
+- If you route mail to GreenArrow pools by adding `X-GreenArrow-MtaID` yourself, set the pool on the delivery server with `MtaType` `greenarrow` and `MtaPool` instead.
 - If you run a custom unsubscribe form that posts to `unsubscribe.php`, make it send `FormValue_EmailAddress` and `FormValue_ListID`: a subscriber ID alone is refused.
 
 ---

@@ -40,6 +40,9 @@ Delivery server management endpoints for creating, updating, deleting, retrievin
 | SenderRotation | String | No | `Enabled` to store `Domains.sender_rotation = true` (default false). Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | SenderRotation_Settings | String | No | Stored as `Domains.sender_rotation_settings`. Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`) |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default) or `greenarrow`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers). Error `20` for any other value |
+| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`) |
+| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`) |
 
 ::: code-group
 
@@ -101,10 +104,27 @@ curl -X POST https://example.com/api.php \
 16: Invalid email address value for domainsettings_enforcedfrom
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
+20: Invalid mtatype value (smtp, greenarrow) (New in v6.0.11)
+21: Invalid mtapool value (New in v6.0.11)
+22: Invalid mtamailclass value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
 :::
+
+### GreenArrow delivery servers <Badge type="tip" text="New in v6.0.11" /> {#greenarrow-delivery-servers}
+
+A delivery server with `MtaType` `greenarrow` still connects over SMTP with the same settings. Octeth adds these headers to every message it sends through it, after removing any `X-GreenArrow-*` header the sender added:
+
+| Header | Value |
+|--------|-------|
+| `X-GreenArrow-MtaID` | The server's `MtaPool`, when set |
+| `X-GreenArrow-InstanceID` | The sender of the message: `c<CampaignID>`, `a<AutoResponderID>`, `j<JourneyID>`, `g<UserID>` for an email gateway message, or `u<UserID>` |
+| `X-GreenArrow-Click-Tracking-ID` | The signed bounce token for a campaign or autoresponder message, or the email gateway queue token. GreenArrow returns it in its events, which is how Octeth matches an event to the message |
+| `X-GreenArrow-MailClass` | The server's `MtaMailClass`, when set |
+| `TrackClicks`, `TrackOpens` | `no`, so GreenArrow does not rewrite links and pixels Octeth already tracks |
+
+GreenArrow removes the `X-GreenArrow-*` headers before delivery. `deliveryserver.get` and `deliveryservers.get` return `mta_type`, `pool` and `mail_class` in `ConnectionParams` for a `greenarrow` server, and leave them out for an `smtp` server.
 
 ## Clone a Delivery Server <Badge type="tip" text="New in v6.0.1" />
 
@@ -288,6 +308,9 @@ Read the stored outcome back with `deliveryserver.get`: `VerificationResults` ho
 | SenderInfoAsFrom | String | No | Use sender info as From: "Enabled" or "Disabled" |
 | SenderRotation | String | No | Enable sender rotation: "Enabled" or "Disabled" |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`). Omit it to keep the stored fallback |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default) or `greenarrow`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers). Error `20` for any other value. Omit it to keep the stored type, pool and mail class |
+| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`). Omit it to keep the stored pool |
+| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Omit it to keep the stored mail class |
 
 ::: tip The stored SMTP password is kept when omitted (v6.0.1)
 `deliveryserver.update` replaces the server's `ConnectionParams` and `Domains` as a whole. `deliveryserver.get` and `deliveryservers.get` never return `smtp_password`, so an integration cannot read it back and resend it. When the request omits `SendMethodSMTPPassword`, the stored password is kept. Before v6.0.1 an omitted password was stored as empty, which broke the server's sending.
@@ -359,6 +382,9 @@ curl -X POST https://example.com/api.php \
 17: Delivery server not found
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
+20: Invalid mtatype value (smtp, greenarrow) (New in v6.0.11)
+21: Invalid mtapool value (New in v6.0.11)
+22: Invalid mtamailclass value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
@@ -561,7 +587,7 @@ curl -X POST https://example.com/api.php \
 - Authentication required: Admin API Key
 - Required privilege: `DeliveryServers`, checked even when `ADMIN_API_ENFORCE_PRIVILEGES` is off, as the classic Delivery servers screen did (answers `99999` without it)
 - v1 REST alias: `GET /api/v1/deliveryserver.get`. Legacy access via `/api.php` is also supported
-- `ConnectionParams.smtp_password` is never returned; `HasSMTPPassword` says whether one is stored. <Badge type="warning" text="Changed in v6.0.1" /> `ConnectionParams` carries only `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_timeout`, `smtp_auth` and `smtp_username`, and only those the server has stored. Any other stored key is left out. Credential keys nested inside a returned value (such as `smtp_password`, `ConnectionParams`, `Password` or `APIKey`) are also removed, and the same removal applies to `Domains` and `VerificationResults`. Since v6.0.1, `deliveryserver.update` keeps the stored password when `SendMethodSMTPPassword` is omitted, so a client editing a server does not need to hold it.
+- `ConnectionParams.smtp_password` is never returned; `HasSMTPPassword` says whether one is stored. <Badge type="warning" text="Changed in v6.0.1" /> `ConnectionParams` carries only `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_timeout`, `smtp_auth` and `smtp_username`, plus `mta_type`, `pool` and `mail_class` for a GreenArrow server (v6.0.11), and only those the server has stored. Any other stored key is left out. Credential keys nested inside a returned value (such as `smtp_password`, `ConnectionParams`, `Password` or `APIKey`) are also removed, and the same removal applies to `Domains` and `VerificationResults`. Since v6.0.1, `deliveryserver.update` keeps the stored password when `SendMethodSMTPPassword` is omitted, so a client editing a server does not need to hold it.
 - Since v6.0.1, `deliveryservers.get` returns the same object for each server.
 - `UserGroupAssignments` / `IsAllocated` are the same reverse map `deliveryservers.get` computes from every user group's `TargetDeliveryServerID_*` options.
 :::
