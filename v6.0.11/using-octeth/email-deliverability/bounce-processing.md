@@ -202,6 +202,8 @@ The setup involves two parts:
 
 The integration method depends on which MTA you are using. See the [Integrating with Third-Party MTAs](#integrating-with-third-party-mtas) section below for detailed setup instructions.
 
+The campaign return path signature described under [MTA Event Endpoint](#mta-event-endpoint) is checked on every bounce path, not only that endpoint. A bounce email delivered to the bounce domain or read from a POP3 bounce mailbox, a manual bounce line and an Amazon SES notification change a contact, list or campaign only when their `bounce-…` return path carries a valid signature. Return paths of mail sent before v6.0.11 carry none and are still applied for bounces and deliveries, but not for Amazon SES complaints. From v6.0.11 an Amazon SES `Transient` bounce is recorded as a soft bounce. Before, every Amazon SES bounce was recorded as hard.
+
 ## Monitoring Bounce Processing
 
 The **Admin Area** > **Bounce Processing** page provides several tools for monitoring bounce activity.
@@ -255,6 +257,8 @@ optout,unsubscribe-token
 ```
 
 This is useful for manually processing bounces from external sources that are not connected through the webhook integration.
+
+A `bounce` line must name the full return path Octeth wrote, including its last signature segment. A line whose signature does not match is not applied.
 
 [[SCREENSHOT: Bounce Processing Process tab showing the manual processing text area with example input format]]
 
