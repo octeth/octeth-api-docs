@@ -613,6 +613,7 @@ When auto-resend is enabled for a campaign:
 2. After the specified wait period, Octeth identifies recipients who did not open the original email.
 3. A new child campaign is automatically created and sent only to those non-openers.
 4. The child campaign uses the same email content but with a different subject line and optional preheader text.
+5. The child campaign keeps the original campaign's excluded lists and segments, so a subscriber the original excluded does not receive the resend either. Before v6.0.11, the resend ignored the exclusions. Changed in v6.0.11.
 
 ### Configuring Auto-Resend
 
