@@ -1538,6 +1538,79 @@ curl -X GET "https://example.com/api/v1/subscribers.import?Command=subscribers.i
 
 :::
 
+## Get Duplicate or Failed Import Rows <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="GET" /> `/api/v1/subscribers.import.rows`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `Subscribers.Import`
+- Rate limit: 120 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Returns the rows an import rejected: the duplicates, or the rows that failed for another reason. The set can be large, so it comes back one slice at a time. Call with `Offset` 0, then pass each response's `NextOffset` back as `Offset` until `HasMore` is `false`. A slice holds up to 1 MB of row data and always ends on a whole row. The one exception is a single row longer than a slice: it comes back in pieces over several slices, the earlier pieces with an empty `Reason`. Rows recorded by much older versions of the import worker also have an empty `Reason`.
+
+Each row has `Value`, what the import file held in the identity column (an email address, or a phone number for an SMS import), and `Reason`, a machine-readable label such as `duplicate`, `invalid`, `unsubscribed`, `limit_exceeded`, `invalid_phone_number`, `email_address_on_sms_only_list` or `phone_only_on_double_optin_list`. `Value` is taken from the uploaded file as it is and may contain line breaks, so escape it before you display it or write it to a spreadsheet.
+
+`TotalFailed` in [Get Import Job Status](#get-import-job-status) counts the duplicates as well, so the `failed` rows number `TotalFailed` minus `TotalDuplicates`.
+
+**Request Body Parameters:**
+
+| Parameter | Type    | Required | Description |
+|-----------|---------|----------|-------------|
+| Command   | String  | Yes      | API command: `subscribers.import.rows` |
+| SessionID | String  | No       | Session ID obtained from login |
+| APIKey    | String  | No       | API key for authentication |
+| ListID    | Integer | Yes      | ID of the subscriber list the import ran on |
+| ImportID  | Integer | Yes      | ID of the import job |
+| Type      | String  | Yes      | Which rows to return. Possible values: `duplicates`, `failed` |
+| Offset    | Integer | No       | Where the slice starts: 0 (the default) for the first slice, then the previous response's `NextOffset` |
+
+::: code-group
+
+```bash [Example Request]
+curl -X GET "https://example.com/api/v1/subscribers.import.rows?Command=subscribers.import.rows&SessionID=your-session-id&ListID=123&ImportID=789&Type=failed&Offset=0"
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "ImportID": 789,
+  "Type": "failed",
+  "Rows": [
+    { "Value": "not-an-address", "Reason": "invalid" },
+    { "Value": "sam@example.com", "Reason": "unsubscribed" }
+  ],
+  "NextOffset": 1048570,
+  "HasMore": true
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 7,
+  "ErrorText": "Import job not found"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Missing ListID parameter
+2: Missing ImportID parameter
+3: Invalid ListID parameter
+4: Invalid ImportID parameter
+5: Invalid Type parameter. Use duplicates or failed
+6: Invalid Offset parameter
+7: Import job not found (also for an import of another account or another list)
+8: The import rows could not be read
+```
+
+:::
+
 ## Prepare Import from Third-Party Service
 
 <Badge type="info" text="POST" /> `/api/v1/subscribers.import`
