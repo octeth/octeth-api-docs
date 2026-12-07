@@ -5288,6 +5288,16 @@ Keep this credential confidential—anyone with your Secret Key can access your 
 
 The legacy interface and the new interface both use these credentials. The Secret Key never leaves Octeth: the new interface asks Octeth for an editor token instead of receiving the key.
 
+**Editor role (`.oempro_env`)**
+
+```bash
+STRIPO_EDITOR_ROLE=USER                  # Stripo role of editor tokens: USER (default) or ADMIN
+```
+
+Octeth asks Stripo for an editor token each time a user opens the drag-and-drop builder. The token carries the Stripo role `STRIPO_EDITOR_ROLE` names and the user's Stripo identifier. Stripo uses the role only for the folder permissions set on your plugin's details page in Stripo (Image gallery and Library of modules). Leave it `USER` and grant the User role upload permission on the gallery folders your users upload to. Set `ADMIN` only when a folder must stay Admin-only for uploads and you accept that every editor token then carries Admin rights in your Stripo plugin. Any other value is read as `USER`. A change applies to the next token, with no restart. <Badge type="tip" text="Introduced in v6.0.11" /> (octeth/oempro#4532)
+
+Stripo picks the gallery folder from the `emailId` the editor sends, not from the token, so a token does not stop its holder from naming another user's folder. Octeth therefore issues tokens only to signed-in sessions, at most 10 per user per minute, and records each one in the account audit log. With `STRIPO_BASE_USERID` set, every user shares that user's folder and Stripo identifier, as before.
+
 **API Key**
 
 Optional configuration for multi-user environments. This field accepts a JSON object that maps individual user IDs to their specific Stripo project API keys.

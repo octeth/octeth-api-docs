@@ -309,6 +309,10 @@ The backup directory location is displayed in the rollback output. Your database
 
 ## Notes for This Release
 
+### Stripo editor tokens are limited to signed-in users
+
+`stripo.auth` no longer accepts a user API key (team member and agent keys included) or a `SessionID` obtained by exchanging an API key with `user.login`, and answers error code 5. An integration that embeds the Stripo editor with an API key must sign the user in instead. The legacy builder and the new interface are unaffected. Each user can request 10 editor tokens a minute, and every request is written to the account audit log as `stripo.auth`. Editor tokens now carry the Stripo `USER` role and a per-user identifier instead of `ADMIN`: if your Stripo plugin's gallery folders grant upload to Admin only, either grant the User role upload in Stripo or set `STRIPO_EDITOR_ROLE=ADMIN` in `.oempro_env` (see [Stripo.email](/v6.0.11/getting-started/octeth-configuration#stripo-email)). The upgrade adds `STRIPO_EDITOR_ROLE=USER`. Rotate the Stripo Secret Key in Stripo and in **Settings > Integrations** if you suspect tokens were requested by a script (octeth/oempro#4532).
+
 ### Accounts in five time zones move to their real zone
 
 Accounts and campaigns set to `(GMT-03:00) Greenland`, `(GMT) Edinburgh`, `(GMT+01:00) Bern`, `(GMT+06:30) Rangoon` or `(GMT+02:00) Kyev` now follow `America/Nuuk`, `Europe/London`, `Europe/Zurich`, `Asia/Yangon` and `Europe/Kyiv`, including daylight saving time. Recurring campaigns for these accounts start again on their next scheduled time, and a send time can move by up to an hour where the old resolution ignored daylight saving time. Journey time windows of Kyev accounts move back one hour in winter.

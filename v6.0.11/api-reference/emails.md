@@ -922,10 +922,12 @@ curl -X POST https://example.com/api.php \
 <Badge type="info" text="POST" /> `/api/v1/stripo.auth`
 
 ::: tip API Usage Notes
-- Authentication required: User API Key or user session
+- Authentication required: user session (`SessionID`) only. <Badge type="warning" text="Changed in v6.0.11" /> A user API key, including a team member or agent key, is refused with error code 5, and so is a `SessionID` that `user.login` returned for an API key
 - Legacy endpoint access via `/api.php` is also supported
-- Rate limit: 120 requests per 60 seconds
+- Rate limit: 10 tokens per user per 60 seconds, shared with the legacy builder (error code 6)
 - Octeth performs the Stripo plugin handshake with the credentials saved in the staff **Settings > Integrations** screen and returns only the editor token. The Secret Key is never returned.
+- The token carries the Stripo role set by `STRIPO_EDITOR_ROLE` (`USER` by default) and the user's Stripo identifier, the same value `stripo.editor.get` returns as `EmailId`.
+- Every request, granted or refused, is written to the account's audit log as `stripo.auth`.
 :::
 
 Returns a short-lived token for the Stripo embedded editor, for use in the editor's `getAuthToken` callback. This is the API form of the legacy user area's Stripo auth action.
@@ -936,7 +938,6 @@ Returns a short-lived token for the Stripo embedded editor, for use in the edito
 |-----------|--------|----------|------------------------------------|
 | Command   | String | Yes      | API command: `stripo.auth`         |
 | SessionID | String | No       | Session ID obtained from login     |
-| APIKey    | String | No       | API key for authentication         |
 
 **Response Fields:**
 
@@ -975,6 +976,8 @@ curl -X POST https://example.com/api.php \
 0: Success
 1: Stripo is not configured (Plugin ID or Secret Key not saved)
 4: Stripo did not return an editor token (rejected credentials or Stripo unreachable)
+5: Called with an API key; editor tokens are issued to a signed-in session only
+6: Too many editor token requests from this user; retry after the number of seconds in ErrorText
 99998: Authentication failure or session expired
 ```
 
