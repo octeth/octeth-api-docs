@@ -668,6 +668,12 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     **`MTA_EVENTS_URL_TOKEN_PREVIOUS`** <Badge type="tip" text="New in v6.0.11" /> is a second accepted token, for rotation. Empty by default. To rotate: copy the current token here, set a new `MTA_EVENTS_URL_TOKEN`, recreate the containers, update `event_delivery_url` on every GreenArrow server, then clear this value and recreate the containers again. See [GreenArrow Engine Integration](../using-octeth/email-deliverability/bounce-processing.md#greenarrow-engine-integration).
 
+    **`FEEDBACK_ID_SENDER_ID`** <Badge type="tip" text="New in v6.0.11" /> is the last field of the `Feedback-ID` header Octeth adds to every message it sends (issue #4153). Gmail's Feedback Loop reports complaint rates only for mail carrying this header, and KumoMTA, GreenArrow and PowerMTA can group complaints by it. Use 5 to 15 letters and digits, and keep the value once set, because Gmail groups the mail stream by it. Empty (the default) uses a stable value derived from `OEMPRO_PASSWORD_SALT`, `oc` followed by 10 hex characters. An invalid value logs a WARNING and the derived value is used.
+
+    - **Format:** `Feedback-ID: <instance>:<user>:<channel>:<sender id>`, for example `c42:7:campaign:oc1a2b3c4d5e` for campaign 42 of user 7. The instance is `c<campaign ID>`, `a<autoresponder ID>`, `j<journey ID>`, `g<user ID>` (an email gateway send), `l<list ID>` (an opt-in confirmation) or `u<user ID>` (a test or system send; `u0:0:system` for password resets and other platform notifications). The channel is `campaign`, `autoresponder`, `journey`, `gateway`, `optin` or `system`. No field carries recipient data.
+    - **Your own value:** a `Feedback-ID` set in the administrator's custom email headers, a user group's or a user's custom headers replaces Octeth's, so each message still carries exactly one. A `Feedback-ID` an email gateway sender supplies (API `Headers` or an SMTP relay message) is replaced by Octeth's.
+    - **Reading it in Google Postmaster Tools:** the Feedback Loop dashboard lists the identifiers with an unusual complaint rate. A `c` or `a` identifier names the campaign or autoresponder, the second field the account, so a spike points at one account's campaign. Gmail reports only identifiers with enough volume, and the message must be DKIM-signed by a domain verified in Postmaster Tools.
+
 33. **Fluentd Bounce Webhook Batch Size**
 
     ```bash
