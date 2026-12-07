@@ -286,7 +286,11 @@ POST https://{host}/system/mta_events/{source}
 
 Octeth decides whether a bounce is hard from the enhanced status code (for example `5.1.1` is hard, `5.2.2` mailbox full is soft, `5.7.1` policy is a block and is not suppressed). When the code says only `5.0.0` or is missing, it uses the MTA's own category: PowerMTA `bounceCat`, KumoMTA `bounce_classification`, GreenArrow `bounce_type`.
 
-Octeth matches each event to its message through the return path it sets on every send (`eg-…` for gateway messages, `bounce-…` for campaigns and autoresponders). Events for messages Octeth did not send are ignored. Keep the MTA reporting the envelope sender (PowerMTA `orig`, KumoMTA `sender`). A KumoMTA complaint report that does not name the original recipient is ignored.
+Octeth matches each event to its message through the return path it sets on every send (`eg-…` for gateway messages, `bounce-…` for campaigns and autoresponders). From v6.0.11 the campaign return path ends in a signature segment, and an event whose `bounce-…` return path has a wrong signature is ignored. Mail sent before the upgrade carries no signature: its bounces and deliveries are still applied when the MTA reports them through the envelope sender, and its complaints are ignored. Events for messages Octeth did not send are ignored. Keep the MTA reporting the envelope sender (PowerMTA `orig`, KumoMTA `sender`), because Octeth reads it before any header. A KumoMTA complaint report that does not name the original recipient is ignored.
+
+A bounce or complaint is applied only when its recipient is an address the matched message was sent to, and a complaint suppresses the address only for the account that sent the message. Octeth removes `X-Octeth-Token` and `X-GreenArrow-Click-Tracking-ID` headers from every message it sends, so a sender cannot set them.
+
+If an MTA or log parser matches the campaign return path with a fixed pattern of six numbers, allow a seventh segment of ten hexadecimal characters.
 
 Do not send the same records to this endpoint and to `/system/bounce_webhook` or `process_pmta_log_file`: each path applies them, so bounces and delivered counts would be recorded twice.
 
