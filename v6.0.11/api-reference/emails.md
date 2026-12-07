@@ -923,8 +923,9 @@ curl -X POST https://example.com/api.php \
 
 ::: tip API Usage Notes
 - Authentication required: user session (`SessionID`) only. <Badge type="warning" text="Changed in v6.0.11" /> A user API key, including a team member or agent key, is refused with error code 5, and so is a `SessionID` that `user.login` returned for an API key
+- On an install with `USER_UPDATE_REQUIRE_CURRENT_PASSWORD=false`, a user API key can change the account password and then open a session with `user.login`, so it can reach this command that way. See the configuration page.
 - Legacy endpoint access via `/api.php` is also supported
-- Rate limit: 10 tokens per user per 60 seconds, shared with the legacy builder (error code 6)
+- Rate limit: 10 tokens per user per 60 seconds, shared with the legacy builder (error code 6). <Badge type="warning" text="Changed in v6.0.11" /> The limit holds under concurrent requests, and while the rate limiter (Redis) is unavailable every request is refused with error code 6 instead of being allowed
 - Octeth performs the Stripo plugin handshake with the credentials saved in the staff **Settings > Integrations** screen and returns only the editor token. The Secret Key is never returned.
 - The token carries the Stripo role set by `STRIPO_EDITOR_ROLE` (`USER` by default) and the user's Stripo identifier, the same value `stripo.editor.get` returns as `EmailId`.
 - Every request, granted or refused, is written to the account's audit log as `stripo.auth`.
@@ -977,7 +978,7 @@ curl -X POST https://example.com/api.php \
 1: Stripo is not configured (Plugin ID or Secret Key not saved)
 4: Stripo did not return an editor token (rejected credentials or Stripo unreachable)
 5: Called with an API key; editor tokens are issued to a signed-in session only
-6: Too many editor token requests from this user; retry after the number of seconds in ErrorText
+6: Too many editor token requests from this user, or the rate limiter is unavailable; retry after the number of seconds in ErrorText
 99998: Authentication failure or session expired
 ```
 

@@ -702,6 +702,10 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     It applies **only to a caller authenticated as the user**, that is a per-user API key or a `SessionID` from `user.login`. An admin-authenticated caller is never asked for it, because an administrator performing a reset cannot be expected to know the customer's password. The new user interface is unaffected: it verifies the current password itself and then writes through an admin-scoped call.
 
+    ::: danger Setting this to false lets a user API key change the account password
+    With `false`, a per-user API key can set a new password through `user.update` without knowing the old one, then sign in with `user.login` and reach everything an interactive session can, Stripo editor tokens from `stripo.auth` included. Treat a user API key on such an install as equivalent to the account password. Keep the setting `true` unless an integration that cannot send `CurrentPassword` depends on it.
+    :::
+
     ::: warning This key's example value changes behaviour on an upgrade
     The code default is `false`, so an install that already has this key keeps working. But an upgrade appends keys that are **absent** from your `.oempro_env` using the new version's example value, and the shipped example sets `true`. So an install upgrading from a version that predates this key starts enforcing it with no operator action, and an integration that changes a user's own password without sending `CurrentPassword` begins receiving `ErrorCode 9`. Either send the parameter or set the key to `false` explicitly.
     :::
