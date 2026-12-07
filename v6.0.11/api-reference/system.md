@@ -99,6 +99,7 @@ curl -X GET "https://example.com/api.php?Command=system.health.check&adminapikey
     "ClientIPResolution": "OK",
     "ListUnsubscribeOneClick": "OK",
     "TrackingDomainTLS": "OK",
+    "StoredCredentials": "OK",
     "Cron": "OK",
     "Supervisor": "OK",
     "SendEngine": "OK",
@@ -125,6 +126,7 @@ curl -X GET "https://example.com/api.php?Command=system.health.check&adminapikey
     "ClientIPResolution": "WARNING: this request carried X-Forwarded-For (\"203.0.113.7\") but the client address resolved to 192.168.99.100, which is inside INTERNAL_PROXY_NETWORKS. The forwarded chain is being discarded ...",
     "ListUnsubscribeOneClick": "WARNING: this install is not advertising RFC 8058 one-click unsubscribe on every path. APP_URL is \"http://mail.example.com/\", which is not https, so campaign and autoresponder messages emit an http: List-Unsubscribe URI and their List-Unsubscribe-Post header is SUPPRESSED ...",
     "TrackingDomainTLS": "WARNING: 2 enabled sender domain(s) have a tracking host that did not complete a TLS handshake when probed from this server: example.com (handshake_failed), example.org (expired). Their click, open and List-Unsubscribe links may not work over https. Check the certificate Caddy issued for each tracking host; the probe repeats on the hourly re-verification sweep.",
+    "StoredCredentials": "WARNING: 4 stored credential(s) are not encrypted or hashed: oempro_config.SEND_METHOD_SMTP_PASSWORD: 1, oempro_users.2FA_SecretKey: 3. They still work. Run ./cli/octeth.sh security:reencrypt-secrets, which names anything that blocks it; ./cli/octeth.sh security:reencrypt-secrets --check repeats this count.",
     "Cron": "App container cron not executing (last run: 120 seconds ago)",
     "Supervisor": "# campaign_delivery_worker: STOPPED # journey_worker: FATAL ",
     "SendEngine": "No send engine containers running",
@@ -176,6 +178,7 @@ The endpoint performs comprehensive health checks on the following components:
 - **ClientIPResolution** <Badge type="tip" text="New in v6.0.0" />: Whether the real visitor IP is being resolved, or a forwarded chain is being discarded and a container address recorded instead
 - **ListUnsubscribeOneClick** <Badge type="tip" text="New in v6.0.0" />: Whether this install can advertise RFC 8058 one-click unsubscribe, which requires https from both `APP_URL` and `TRACKING_URL_PROTOCOL`
 - **TrackingDomainTLS** <Badge type="tip" text="New in v6.0.1" />: Whether every enabled sender domain's tracking host completed a TLS handshake at its last out-of-band probe. A warning only, it never makes the endpoint fail
+- **StoredCredentials** <Badge type="tip" text="New in v6.0.11" />: How many stored credentials are not encrypted with `SECRETS_KEYS` yet, and how many API keys and 2FA recovery keys are not hashed, per column. Counts only, never a value. A warning only, it never makes the endpoint fail. Run `./cli/octeth.sh security:reencrypt-secrets` to convert them
 - **Cron**: App and system container cron job execution (heartbeat checks)
 - **Supervisor**: Process manager status for all managed processes
 - **SendEngine**: Send engine container discovery and supervisor process status
