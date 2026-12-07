@@ -16,7 +16,9 @@ If this notice is still here when the release ships, there were no observable AP
 
 ## Tier 1: changes that can break an integration
 
-None recorded yet.
+### Amazon SES plugin: SNS events are accepted only from the configured topics
+
+The Amazon SES plugin's SNS endpoints (`/plugins/amazonses/sns/delivery`, `/bounce` and `/complaint`) now act on a message only when Amazon SNS signed it and its topic is one this install uses for that event: the region's SNS Topic Delivery, Bounce or Complaint ARN in the plugin settings, or `ARN_SNS_TOPIC_DELIVERY`, `ARN_SNS_TOPIC_BOUNCE` and `ARN_SNS_TOPIC_COMPLAINT` in the plugin's `.env` file. A message from any other topic, a subscription confirmation included, is answered with 403 and logged as "Rejected a signed SNS message from a topic not configured for this event". When no topic is configured for an event, every message for that event is refused. The endpoints also refuse a message whose `Timestamp` is more than 65 minutes old or more than 5 minutes in the future, so keep the host clock in sync, and fetch the signing certificate only from a regional SNS host (`sns.us-east-1.amazonaws.com`, or `.amazonaws.com.cn` in China). Before v6.0.11 any message posted to these endpoints was processed (octeth/oempro#4566, octeth/oempro#4589).
 
 ## Tier 2: shape and value changes
 
@@ -40,6 +42,7 @@ Each account may now send at most 1,000 double opt-in confirmation emails an hou
 
 ## Upgrade checklist
 
+- If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
 - If your integration retries `subscriber.subscribe` on `ErrorCode 10`, or `subscriber.create` on HTTP 422, read `ConfirmationEmailSent` on success instead, and call `subscriber.resendconfirmation` when it is `false`.
 - If you import contacts into double opt-in lists with confirmation emails on, or run a form that collects more than 1,000 signups an hour for one account, raise `OPTIN_CONFIRMATION_LIMIT_PER_USER` before upgrading.
 - If you call `journey.actions.update` with YesNo actions, send their branch actions under `actions.true` and `actions.false` (or `yes` and `no`). A YesNo branch you leave out or send empty now removes its stored actions, as it does for a Decision.
