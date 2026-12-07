@@ -40,9 +40,9 @@ Delivery server management endpoints for creating, updating, deleting, retrievin
 | SenderRotation | String | No | `Enabled` to store `Domains.sender_rotation = true` (default false). Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | SenderRotation_Settings | String | No | Stored as `Domains.sender_rotation_settings`. Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`) |
-| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default) or `greenarrow`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers). Error `20` for any other value |
-| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`) |
-| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`) |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow` or `kumomta`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), and a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers). Error `20` for any other value |
+| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`) |
+| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta` |
 
 ::: code-group
 
@@ -104,7 +104,7 @@ curl -X POST https://example.com/api.php \
 16: Invalid email address value for domainsettings_enforcedfrom
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
-20: Invalid mtatype value (smtp, greenarrow) (New in v6.0.11)
+20: Invalid mtatype value (smtp, greenarrow, kumomta) (New in v6.0.11)
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
@@ -125,6 +125,36 @@ A delivery server with `MtaType` `greenarrow` still connects over SMTP with the 
 | `TrackClicks`, `TrackOpens` | `no`, so GreenArrow does not rewrite links and pixels Octeth already tracks |
 
 GreenArrow removes the `X-GreenArrow-*` headers before delivery. `deliveryserver.get` and `deliveryservers.get` return `mta_type`, `pool` and `mail_class` in `ConnectionParams` for a `greenarrow` server, and leave them out for an `smtp` server.
+
+### KumoMTA delivery servers <Badge type="tip" text="New in v6.0.11" /> {#kumomta-delivery-servers}
+
+A delivery server with `MtaType` `kumomta` still connects over SMTP with the same settings. Octeth adds these headers to every message it sends through it:
+
+| Header | Value |
+|--------|-------|
+| `X-Tenant` | The server's `MtaPool`, when set. Without it the message falls back to KumoMTA's `default_tenant` |
+| `X-Campaign` | `u<UserID>-<sender>`, where the sender is `c<CampaignID>`, `a<AutoResponderID>`, `j<JourneyID>` or `g<UserID>` for an email gateway message, for example `u12-c345` |
+
+These are the header names KumoMTA's queue helper (`policy-extras.queue`) reads, so the tenant maps to an egress pool with no custom Lua. Octeth removes any `X-Tenant`, `X-Campaign` or `X-KumoRef` header a sender adds on every delivery server type and the system send method, so a sender cannot pick a pool even through a KumoMTA host saved as `smtp`. KumoMTA keeps the envelope sender Octeth sends, which carries the signed bounce token, so the policy must not rewrite it. `deliveryserver.get` and `deliveryservers.get` return `mta_type` and `pool` in `ConnectionParams` for a `kumomta` server.
+
+A minimal `queues.toml`:
+
+```toml
+tenant_header = "X-Tenant"
+remove_tenant_header = true
+campaign_header = "X-Campaign"
+remove_campaign_header = true
+default_tenant = "octeth-default"
+
+[tenant.'octeth-default']
+egress_pool = 'pool-default'
+
+[tenant.'pool-eu']                 # the MtaPool entered in Octeth
+egress_pool = 'pool-eu'            # the KumoMTA egress pool
+require_authz = ["octeth"]         # only Octeth's SMTP AUTH user may pick this tenant
+```
+
+Call `queue_helper:apply(msg)` in `smtp_server_message_received`, before DKIM signing. Each campaign gets its own scheduled queue per tenant and domain, so a `max_message_rate` applies per campaign: use `overall_max_message_rate` on the tenant for a limit across all of them.
 
 ## Clone a Delivery Server <Badge type="tip" text="New in v6.0.1" />
 
@@ -308,9 +338,9 @@ Read the stored outcome back with `deliveryserver.get`: `VerificationResults` ho
 | SenderInfoAsFrom | String | No | Use sender info as From: "Enabled" or "Disabled" |
 | SenderRotation | String | No | Enable sender rotation: "Enabled" or "Disabled" |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`). Omit it to keep the stored fallback |
-| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default) or `greenarrow`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers). Error `20` for any other value. Omit it to keep the stored type, pool and mail class |
-| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`). Omit it to keep the stored pool |
-| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Omit it to keep the stored mail class |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow` or `kumomta`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), and a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers). Error `20` for any other value. Omit it to keep the stored type, pool and mail class |
+| MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`). Omit it to keep the stored pool, unless `MtaType` changes the server's type |
+| MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta`. Omit it to keep the stored mail class |
 
 ::: tip The stored SMTP password is kept when omitted (v6.0.1)
 `deliveryserver.update` replaces the server's `ConnectionParams` and `Domains` as a whole. `deliveryserver.get` and `deliveryservers.get` never return `smtp_password`, so an integration cannot read it back and resend it. When the request omits `SendMethodSMTPPassword`, the stored password is kept. Before v6.0.1 an omitted password was stored as empty, which broke the server's sending.
@@ -382,7 +412,7 @@ curl -X POST https://example.com/api.php \
 17: Delivery server not found
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
-20: Invalid mtatype value (smtp, greenarrow) (New in v6.0.11)
+20: Invalid mtatype value (smtp, greenarrow, kumomta) (New in v6.0.11)
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
