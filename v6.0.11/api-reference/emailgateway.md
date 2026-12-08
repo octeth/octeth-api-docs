@@ -2210,7 +2210,7 @@ Returns every enabled sender domain on the install, either as a JSON list or as 
 |--------|--------|----------|
 | `json` | JSON | The sender domain names |
 | `powermta-bounce-domains` | Plain text | A PowerMTA `<bounce-processor>` block listing each return-path (bounce) domain |
-| `powermta-relay-domains` | Plain text | One PowerMTA `relay-domain <domain>` line per return-path (bounce) domain, the same domains as `powermta-bounce-domains`, so PowerMTA accepts asynchronous bounces addressed to them. Sender domains themselves are not listed |
+| `powermta-relay-domains` | Plain text | One PowerMTA `relay-domain <domain>` line per return-path (bounce) domain, the same domains as `powermta-bounce-domains`, so PowerMTA accepts asynchronous bounces addressed to them. Sender domains themselves are not listed: a return-path domain is left out when the account it belongs to also uses it as a sender domain. Another account's sender domain on the same name does not remove it |
 | `kumomta-dkim` | TOML | A data file for KumoMTA's `dkim_sign` policy helper: one `[domain."<domain>"]` block per sender domain with the selector and key path |
 | `kumomta-listener-domains` | TOML | A data file for KumoMTA's `listener_domains` policy helper, for the listener that receives out-of-band bounces and complaints: each bounce domain with `log_oob` and `log_arf`, so those bounces and complaints are logged. It grants no relaying |
 | `greenarrow-domains` | greenarrow.conf fragment | A `dkim_domain` block per sender domain and an `incoming_email_domain` block per bounce domain (bounce mailbox `return`, complaint mailbox `fbl`) |
