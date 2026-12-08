@@ -105,6 +105,35 @@ To remove a header, click its delete icon and confirm.
 | **Sender header domain** | When set, every email carries a `Sender` header at this domain unless its delivery server enforces a MAIL FROM domain. Leave it empty for no `Sender` header. |
 | **Subscriber snapshot** | Keeps a copy of each recipient's data at send time, to personalise the web version later. It slows down queue generation for large lists. |
 
+## Amazon SES
+
+Octeth sends through Amazon SES without a plugin. Its settings are on **Delivery > Amazon SES** in the staff area, and you need the Settings and Delivery servers permissions to open it. The screen has three sections, and each one saves on its own.
+
+### Account
+
+- **Access key ID** and **Secret access key**: the key pair of the AWS IAM user that Octeth uses to call Amazon SES and SNS. The secret is never shown again after you save it. Leave the field blank to keep it.
+- **Default region**: the region used for account calls and the sending quota check.
+- **Default region DNS record**: the MX value your customers set for the MAIL FROM domain in the default region, for example `feedback-smtp.us-east-1.amazonses.com`.
+- **Fallback SNS topics**: the delivery, bounce and complaint topic ARNs for the default region, used when that region's own topics are not all set.
+- **Endpoints**: subscribe each SNS topic over HTTPS to the endpoint shown for its event. Topics already subscribed to the `/app/amazonses/sns/` URLs keep working.
+
+### Regions
+
+Add each SES region you send from. For each one, set whether it is enabled for sending, its DNS record, its SMTP username and password, and its delivery, bounce and complaint topic ARNs. The SMTP password is never shown again after you save it.
+
+### DKIM and MAIL FROM
+
+- **DKIM key pair**: generate one, or paste a private key. Octeth creates the public key from it. The private key is never shown.
+- **DKIM selector** and **MAIL FROM subdomain**: used for every sender domain identity Octeth creates in SES.
+
+### Sending through Amazon SES
+
+Create a delivery server with the MTA type **Amazon SES**, set its region and SMTP credentials, and assign it to a user group. For accounts in that group, Octeth creates each sender domain's SES identity, checks it while the domain is verified, and routes email gateway mail to the domain's region.
+
+::: tip Upgrading from the Amazon SES plugin
+In v6.0.11 the Amazon SES plugin is retired. The upgrade moves its settings to this screen and sets each delivery server on an Amazon SES SMTP host to the Amazon SES type. Check the three sections after upgrading. When they are right, you can delete `plugins/amazonses/.env`. Your SNS subscriptions need no change.
+:::
+
 ## What moved and what did not
 
 - The on-demand SSL domain check address the classic page showed is not on this screen. The bundled reverse proxy reads it from `CADDY_DOMAIN_VERIFY_CODE` in `.oempro_env`.
