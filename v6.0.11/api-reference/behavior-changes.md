@@ -120,6 +120,10 @@ Amazon SES is built into Octeth, so the Amazon SES plugin (`amazonses`) is retir
 - **Gateway mail of a domain with no region.** Email gateway mail for a sender domain that has no SES region yet goes to the default region, where the plugin created that domain's identity. The plugin sent it to the delivery server's own host. When the default region has no SMTP credentials on the Amazon SES screen and differs from the server's region, the mail still goes to the server's own region, so the server's credentials are never sent to another region.
 - **Plugin files.** The upgrade does not delete `plugins/amazonses/`. Octeth no longer lists, loads or enables it. The `.env` file there holds the AWS secret access key and the DKIM private key in plaintext, and the upgrade leaves it in place. Octeth no longer reads it, because it keeps its own encrypted copy, so delete the file once the Amazon SES screen shows the right settings. If the file was ever in a backup or server snapshot that left your control, consider rotating the AWS access key. (octeth/oempro#4649)
 
+### Unsigned campaign return paths are refused 30 days after the upgrade
+
+Records posted to `process_pmta_log_file` whose `bounce-…` originator carries no signature (mail sent before v6.0.11) are applied as deliveries and bounces only for 30 days after the upgrade (`VERP_LEGACY_WINDOW_DAYS`). After that they are reported under `FailedEvents` and not applied, as a record with a wrong signature is. Inside the window a hard bounce matched by such an originator updates the subscriber and the campaign counts but writes no system-wide suppression row. The same window applies to the MTA event endpoint, the bounce mailbox, Amazon SES, and FBL reports, mailto unsubscribes and `report_abuse.php` requests that name an unsigned `X-MessageID` (octeth/oempro#4560).
+
 ## Upgrade checklist
 
 - If you used the Amazon SES plugin, open the staff Delivery > Amazon SES screen after upgrading and check the account, the regions and the DKIM key, then search the Octeth log for "issue #4649" to see what was moved, what was missing and which delivery servers were left alone. After checking, delete `plugins/amazonses/.env` (or the whole `plugins/amazonses/` directory). It holds the AWS secret access key and the DKIM private key in plaintext, and Octeth keeps its own encrypted copy. The SNS subscriptions need no change.
@@ -140,6 +144,7 @@ Amazon SES is built into Octeth, so the Amazon SES plugin (`amazonses`) is retir
 - If you pass `From`, `Sender`, `Reply-To` or another reserved header in the email gateway `Headers` object, move it to the dedicated parameter. Search the Octeth log for "emailgateway.sendemail dropped caller-supplied headers" after upgrading.
 - If your PowerMTA configuration includes the `powermta-relay-domains` output of `sender.domains`, regenerate it after upgrading. It now lists return-path domains only.
 - If an MTA rule, log parser or mailbox filter matches the campaign return path with a pattern of digits only, allow letters and the `b2-` marker, see [bounce processing](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint).
+- If you post PowerMTA records to `process_pmta_log_file` or replay old accounting files, expect `bounce-…` originators of mail sent before the upgrade to be reported under `FailedEvents` once `VERP_LEGACY_WINDOW_DAYS` (default 30) have passed since the upgrade.
 
 ---
 

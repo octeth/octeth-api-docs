@@ -81,6 +81,8 @@ When a complaint is received, Octeth decodes this header to extract:
 
 This identification step is critical. Without the `X-MessageID` header, Octeth cannot determine which subscriber complained and cannot take automatic action.
 
+From v6.0.11 the `X-MessageID` header, the `unsubscribe:` subject of the `List-Unsubscribe` mailto and the `report_abuse.php` link carry a signature. The value in mail sent before the upgrade has none, and Octeth still acts on it for 30 days after the upgrade (`VERP_LEGACY_WINDOW_DAYS`). After that an FBL report, mailto unsubscribe or abuse report that names an unsigned value changes nothing.
+
 ::: info
 Octeth also supports identification through the `List-Unsubscribe` header subject line. When a recipient uses the list-unsubscribe mechanism (rather than the spam button), Octeth processes it as an unsubscription rather than a complaint — the subscriber is unsubscribed but not added to the suppression list.
 :::
