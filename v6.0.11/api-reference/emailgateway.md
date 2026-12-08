@@ -2180,23 +2180,48 @@ On the auth path, error code `8` is returned only when `PHONE_VERIFICATION_REQUI
 
 :::
 
-## Get All Sender Domains for PowerMTA Configuration
+## Get All Sender Domains for MTA Configuration
 
 <Badge type="info" text="POST" /> `/api/v1/sender.domains`
+
+Returns every sender domain on the install, either as a JSON list or as a ready-to-load configuration file for PowerMTA, KumoMTA or GreenArrow. Octeth does not DKIM-sign messages or receive bounces itself: the MTA does, so each new sender domain needs matching MTA configuration. Fetch the file on a schedule and reload the MTA to keep its domains, DKIM keys and bounce domains in step with Octeth.
 
 ::: tip API Usage Notes
 - Authentication required: Admin API Key
 - Rate limit: 100 requests per 60 seconds
 - Legacy endpoint access via `/api.php` is also supported
+- The KumoMTA and GreenArrow formats are <Badge type="tip" text="New in v6.0.11" />
 :::
 
 **Request Body Parameters:**
 
-| Parameter | Type   | Required | Description                                                                 |
-|-----------|--------|----------|-----------------------------------------------------------------------------|
-| Command   | String | No       | API command: `sender.domains` (only required for legacy endpoint)           |
-| AdminAPIKey | String | No     | Admin API key for authentication (only required for legacy endpoint)        |
-| DomainsResponseFormat | String | No | Response format: json, powermta-bounce-domains, powermta-relay-domains (default: json) |
+| Parameter | Type   | Required | Description |
+|-----------|--------|----------|-------------|
+| Command   | String | No       | API command: `sender.domains` (only required for legacy endpoint) |
+| AdminAPIKey | String | No     | Admin API key for authentication (only required for legacy endpoint) |
+| DomainsResponseFormat | String | No | `json` (default), `powermta-bounce-domains`, `powermta-relay-domains`, `kumomta-dkim`, `kumomta-listener-domains` or `greenarrow-domains`. See the format table below. |
+| DKIMKeyPath | String | No | `kumomta-dkim` and `greenarrow-domains` only. The private key path written into each DKIM entry. Defaults to one shared key: `/opt/kumomta/etc/dkim/octeth.key` for KumoMTA, `/var/hvmail/control/dkim/octeth.pem` for GreenArrow. May contain the placeholders `{domain}` and `{selector}` for one key per domain, for example `/opt/kumomta/etc/dkim/{domain}/{selector}.key`. Must be an absolute path of letters, digits, `.`, `_`, `-` and `/`, without `..`. |
+
+**Formats:**
+
+| Format | Output | Contents |
+|--------|--------|----------|
+| `json` | JSON | The sender domain names |
+| `powermta-bounce-domains` | Plain text | A PowerMTA `<bounce-processor>` block listing each return-path (bounce) domain |
+| `powermta-relay-domains` | Plain text | One PowerMTA `relay-domain [*.]<domain>` line per sender domain |
+| `kumomta-dkim` | TOML | A data file for KumoMTA's `dkim_sign` policy helper: one `[domain."<domain>"]` block per sender domain with the selector and key path |
+| `kumomta-listener-domains` | TOML | A data file for KumoMTA's `listener_domains` policy helper: each sender domain and its subdomains with `relay_to = true` (the PowerMTA relay domain equivalent), and each bounce domain with `log_oob` and `log_arf` so out-of-band bounces and complaints are logged |
+| `greenarrow-domains` | greenarrow.conf fragment | A `dkim_domain` block per sender domain and an `incoming_email_domain` block per bounce domain (bounce mailbox `return`, complaint mailbox `fbl`) |
+
+The DKIM formats sign with the sender domain itself, the domain in the From header, which is what KumoMTA's `dkim_sign` helper and GreenArrow do by default. The selector is the `DNS_DKIM_KEY` setting (default `key1`). Publish the public key at `<selector>._domainkey.<sender domain>` for each domain, for example as a CNAME to one shared key record. The private key never leaves the MTA host: the output names its path only.
+
+GreenArrow signs with the domain of the `Sender` header when a message has one. Octeth adds a `Sender` header when a centralized sender domain is configured, on that domain or the sender domain's return-path domain, so in that case the `greenarrow-domains` output also has a `dkim_domain` block for the centralized sender domain and for each return-path domain, and the public key must be published at `<selector>._domainkey.<domain>` for those too.
+
+KumoMTA's `dkim_sign` helper only signs when the policy calls it. Add `dkim_signer(msg)` to the policy's existing `smtp_server_message_received` and `http_message_generated` handlers, as the comment at the top of the file shows. Registering a second handler for the same event replaces the first.
+
+A domain name that is not a plain hostname is left out of the KumoMTA and GreenArrow output.
+
+With `define_dkim_keys_in_config_file` and `define_incoming_email_domains_in_config_file` on, GreenArrow takes its DKIM keys and incoming email domains from the configuration file only, and ignores those created in its web interface. Move any you still need into `greenarrow.conf` before switching.
 
 ::: code-group
 
@@ -2204,35 +2229,107 @@ On the auth path, error code `8` is returned only when `PHONE_VERIFICATION_REQUI
 curl -X POST https://example.com/api/v1/sender.domains \
   -H "Content-Type: application/json" \
   -d '{
-    "DomainsResponseFormat": "json"
+    "AdminAPIKey": "your-admin-api-key",
+    "DomainsResponseFormat": "kumomta-dkim"
   }'
 ```
 
-```json [Success Response]
+```json [JSON Response]
 {
   "Success": true,
   "Domains": [
     "example.com",
-    "another.com",
-    "third.com"
+    "another.com"
   ]
+}
+```
+
+```toml [kumomta-dkim Response]
+# KumoMTA DKIM signing data generated by Octeth (sender.domains, kumomta-dkim).
+# Load it in the policy with the dkim_sign helper:
+#   local dkim_signer = require('policy-extras.dkim_sign'):setup({ '/opt/kumomta/etc/policy/octeth_dkim.toml' })
+# and call it from the message hooks (add the call to an existing handler, a second one replaces it):
+#   kumo.on('smtp_server_message_received', function(msg) dkim_signer(msg) end)
+#   kumo.on('http_message_generated', function(msg) dkim_signer(msg) end)
+# Publish the public key at <selector>._domainkey.<domain> for each domain below.
+
+[base]
+selector = "key1"
+headers = ["From", "To", "Subject", "Date", "MIME-Version", "Content-Type", "Sender"]
+
+[domain."example.com"]
+selector = "key1"
+filename = "/opt/kumomta/etc/dkim/octeth.key"
+
+[domain."another.com"]
+selector = "key1"
+filename = "/opt/kumomta/etc/dkim/octeth.key"
+```
+
+```toml [kumomta-listener-domains Response]
+# KumoMTA listener domains generated by Octeth (sender.domains, kumomta-listener-domains).
+# Load it in the policy with the listener_domains helper:
+#   kumo.on('get_listener_domain', require('policy-extras.listener_domains'):setup({ '/opt/kumomta/etc/policy/octeth_listener_domains.toml' }))
+
+["example.com"]
+relay_to = true
+
+["*.example.com"]
+relay_to = true
+
+["sl.example.com"]
+log_oob = true
+log_arf = true
+```
+
+```txt [greenarrow-domains Response]
+# GreenArrow configuration generated by Octeth (sender.domains, greenarrow-domains).
+# Include it from greenarrow.conf:  include "/var/hvmail/control/octeth-domains.conf"
+# It needs these two settings in the general context of greenarrow.conf:
+#   define_dkim_keys_in_config_file yes
+#   define_incoming_email_domains_in_config_file yes
+# Then run: greenarrow config validate && greenarrow config reload
+# GreenArrow signs with the Sender header domain when present, else the From domain.
+# Publish the public key at <selector>._domainkey.<domain> for each dkim_domain below.
+
+dkim_domain example.com {
+  dkim_key key1 "/var/hvmail/control/dkim/octeth.pem" default=yes
+}
+
+incoming_email_domain sl.example.com {
+  bounce_mailbox return
+  spam_complaint_mailbox fbl
 }
 ```
 
 ```json [Error Response]
 {
   "Success": false,
-  "ErrorCode": 1,
-  "ErrorText": "Invalid DomainsResponseFormat"
+  "ErrorCode": 2,
+  "ErrorText": "Invalid DKIMKeyPath"
 }
 ```
 
 ```txt [Error Codes]
 0: Success
-1: Invalid DomainsResponseFormat (must be json, powermta-bounce-domains, or powermta-relay-domains)
+1: Invalid DomainsResponseFormat
+2: Invalid DKIMKeyPath
+3: DNS_DKIM_KEY is not a valid DKIM selector
 ```
 
 :::
+
+### Keeping the MTA in Step
+
+Run a cron job on the MTA host that fetches the file, checks it, and reloads only when it changed. KumoMTA example, every 10 minutes:
+
+```bash
+*/10 * * * * curl -fsS -X POST https://example.com/api/v1/sender.domains -H "Content-Type: application/json" -d '{"AdminAPIKey":"your-admin-api-key","DomainsResponseFormat":"kumomta-dkim"}' -o /tmp/octeth_dkim.toml && ! cmp -s /tmp/octeth_dkim.toml /opt/kumomta/etc/policy/octeth_dkim.toml && mv /tmp/octeth_dkim.toml /opt/kumomta/etc/policy/octeth_dkim.toml && systemctl restart kumomta
+```
+
+For GreenArrow, write `greenarrow-domains` to `/var/hvmail/control/octeth-domains.conf` the same way, include it once from `greenarrow.conf`, and finish with `greenarrow config validate && greenarrow config reload`. Keep the Admin API key in a file readable only by root rather than in the crontab line on a shared host.
+
+The `oempro:generate-dns-records` command prints the same KumoMTA or GreenArrow configuration for new domains with `--mta=kumomta` or `--mta=greenarrow` (default `powermta`), and `--dkim-key-path` sets the key path. Each run generates a new key pair, so without `--dkim-key-path` the key file name carries the run's timestamp (for example `/opt/kumomta/etc/dkim/octeth_1796703012.key`) and never overwrites the key of domains set up earlier.
 
 ## Check Inbound Relay Domain Authorization
 
