@@ -88,6 +88,10 @@ The envelope sender of campaign and autoresponder mail changes from `bounce-<six
 
 Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) format now lists only sender domains whose status is Enabled, with their bounce domains. Before v6.0.11 the `json`, `powermta-bounce-domains` and `powermta-relay-domains` outputs also listed domains that were pending approval, disabled, suspended, blocked or deleted. A domain appears in the output once it is enabled, the same moment Octeth starts sending from it. The new `kumomta-listener-domains` output lists the bounce domains only, with `log_oob` and `log_arf` (octeth/oempro#4650).
 
+### Amazon SES delivery servers: per-region health and routing
+
+For a delivery server of the Amazon SES type, Email Gateway mail now goes to the SES region of its sender domain with that region's SMTP credentials, and Octeth sets the custom MAIL FROM domain, the From domain and the `X-SES-Variables` header itself, without the Amazon SES plugin. Failed connections are counted per region: when one region is unreachable, only the sender domains in that region wait (their messages stay queued and are retried every minute until the region recovers, without using up their retry count), and the delivery server stays up for every other region. The server is marked down, and its fallback takes over, only when every enabled region is down. Each region is brought back by the recovery probe on its own. Campaign sends through an Amazon SES server still use the server's own region. Servers saved before the Amazon SES type keep the plugin's behaviour until they are migrated (octeth/oempro#4646, octeth/oempro#4276).
+
 ## Upgrade checklist
 
 - If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
