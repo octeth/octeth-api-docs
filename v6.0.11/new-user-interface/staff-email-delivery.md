@@ -131,7 +131,7 @@ Add each SES region you send from. For each one, set whether it is enabled for s
 Create a delivery server with the MTA type **Amazon SES**, set its region and SMTP credentials, and assign it to a user group. For accounts in that group, Octeth creates each sender domain's SES identity, checks it while the domain is verified, and routes email gateway mail to the domain's region.
 
 ::: tip Upgrading from the Amazon SES plugin
-In v6.0.11 the Amazon SES plugin is retired. The upgrade moves its settings to this screen and sets each delivery server on an Amazon SES SMTP host to the Amazon SES type. Check the three sections after upgrading. When they are right, you can delete `plugins/amazonses/.env`. Your SNS subscriptions need no change.
+In v6.0.11 the Amazon SES plugin is retired. The upgrade moves its settings to this screen and sets each delivery server on an Amazon SES SMTP host to the Amazon SES type. Check the three sections after upgrading. When they are right, delete `plugins/amazonses/.env`: it holds the AWS secret access key and the DKIM private key in plaintext, and Octeth keeps its own encrypted copy. Your SNS subscriptions need no change.
 :::
 
 ## What moved and what did not
