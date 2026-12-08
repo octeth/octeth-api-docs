@@ -115,6 +115,8 @@ curl -X POST https://example.com/api.php \
 24: Invalid mgmturl value (New in v6.0.11)
 25: Invalid mgmtusername value (New in v6.0.11)
 26: Invalid mgmtpassword value (New in v6.0.11)
+27: Invalid mgmturl value: its host resolves to a loopback, unspecified, link-local (cloud metadata), multicast or reserved address (New in v6.0.11)
+28: Invalid mgmturl value: its host resolves to an address on Octeth's own Docker network (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
@@ -187,6 +189,12 @@ PowerMTA reads `X-Virtual-MTA` only when the SMTP source Octeth connects through
 #### PowerMTA management API <Badge type="tip" text="New in v6.0.11" /> {#powermta-management-api}
 
 A `powermta` server can also carry the address of PowerMTA's management API in `MgmtUrl`, with `MgmtUsername` and `MgmtPassword` for HTTP Basic authentication. On `deliveryserver.update`, an omitted value keeps the stored one. When `MgmtUrl` changes to a different scheme, host or port and `MgmtPassword` is omitted, the stored password is cleared, so a password is never sent to an address it was not entered for.
+
+Octeth resolves the host of `MgmtUrl` when it is saved and refuses it when any address it resolves to is loopback, unspecified (`0.0.0.0`, `::`), link-local (including the cloud metadata address `169.254.169.254`), multicast or reserved, or one of their IPv4-mapped forms (error 27), or lies in a subnet Octeth's own containers are attached to, such as the `oempro-network` Docker network (error 28). Private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), carrier-grade NAT and VPN ranges (`100.64.0.0/10`) and IPv6 unique local addresses are allowed, because the management port normally sits on one of them. A host that does not resolve yet is accepted. Octeth judges the address again before every read and connects only to the addresses it judged, so a DNS change after the save cannot point a read at a refused address: the read then records why and makes no connection. A host name that ends with a dot is refused with error 24.
+
+If your PowerMTA really uses the same subnet as Octeth's Docker network, change the subnet of one of the two networks.
+
+With an `http://` URL the Basic authentication password is sent unencrypted on every read. Use `https://`, or reach PowerMTA over a private network or VPN.
 
 Octeth reads `/status?format=xml` and `/queues?format=xml` from that URL once a minute and shows the result to staff: whether PowerMTA answered, the queued recipients and domains, and the virtual MTAs with a paused queue, a queue in backoff or a delivery error. A read is kept for one hour and never marks the server down. PowerMTA answers only the addresses its `http-access` directive allows, so add Octeth's address with `monitor` access, and keep the port off the public internet:
 
@@ -509,6 +517,8 @@ curl -X POST https://example.com/api.php \
 24: Invalid mgmturl value (New in v6.0.11)
 25: Invalid mgmtusername value (New in v6.0.11)
 26: Invalid mgmtpassword value (New in v6.0.11)
+27: Invalid mgmturl value: its host resolves to a loopback, unspecified, link-local (cloud metadata), multicast or reserved address (New in v6.0.11)
+28: Invalid mgmturl value: its host resolves to an address on Octeth's own Docker network (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
