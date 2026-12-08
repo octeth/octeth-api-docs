@@ -26,7 +26,7 @@ Gateway messages carry `X-Report-Abuse: <https://<tracking or app host>/report_a
 | Command   | String | Yes      | API command: `emailgateway.adddomain` |
 | SessionID | String | No       | Session ID obtained from login        |
 | APIKey    | String | No       | API key for authentication            |
-| DomainName | String | Yes     | Domain name to add (e.g., example.com) |
+| DomainName | String | Yes     | Domain name to add (e.g., example.com). Refused with error `2` when it is `localhost` or not a plain hostname of two or more labels (an IP address included), error `5` when it is a public suffix such as `co.uk`, and error `6` when it is a mailbox provider's domain such as `gmail.com` or a subdomain of one, unless allowed in `SENDER_DOMAIN_ALLOWED_MAILBOX_DOMAINS`. These errors carry an `ErrorText`. Changed in v6.0.11 |
 | Subdomain | String | No       | Custom subdomain override (e.g., `outbound`). Only letters, numbers, and hyphens allowed (max 32 characters). |
 | TrackPrefix | String | No     | Custom tracking prefix override (e.g., `links`). Only letters, numbers, and hyphens allowed (max 32 characters). |
 | TrackMerge | String | No      | Custom tracking merge character (e.g., `-`). |
@@ -79,6 +79,8 @@ curl -X POST https://example.com/api.php \
 2: Invalid domain name format
 3: Maximum sender domains limit reached for user
 4: Invalid subdomain or track prefix value
+5: DomainName is a public suffix such as co.uk. Added in v6.0.11
+6: DomainName is a mailbox provider domain such as gmail.com, or a subdomain of one. Added in v6.0.11
 ```
 
 :::

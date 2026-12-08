@@ -226,7 +226,7 @@ If a `(SenderDomain, UserID)` pair already exists (e.g. it was previously soft-d
 | Command           | String  | Yes      | API command: `user.senderdomain.create`                                                                      |
 | SessionID         | String  | No       | Session ID obtained from login                                                                               |
 | APIKey            | String  | No       | API key for authentication                                                                                   |
-| SenderDomain      | String  | Yes      | The domain name to register (e.g. `example.com`). Cannot be `localhost`                                      |
+| SenderDomain      | String  | Yes      | The domain name to register (e.g. `example.com`). Trimmed and stored in lowercase. Refused when it is `localhost` (error `4`), not a plain hostname of two or more labels, such as an IP address, a URL or an email address (error `10`), a public suffix such as `co.uk` (error `11`), or a mailbox provider's domain such as `gmail.com`, or a subdomain of one (error `12`), unless the administrator allowed it in `SENDER_DOMAIN_ALLOWED_MAILBOX_DOMAINS`. Changed in v6.0.11 |
 | LinkTracking      | Boolean | No       | Whether to enable click tracking on links sent from this domain. On: `true`, `1`, `"true"`, `"1"`, `"yes"`, `"on"`, `"enabled"`. Off: `false`, `0`, `"false"`, `"0"`, `"no"`, `"off"`, `"disabled"`, `""`. Case-insensitive. Any other value keeps its earlier reading (so a float `1.0` is still on) and is logged, and with `StrictFlags=true` it is refused. Changed in v6.0.6. Default: the user group's `EmailGatewayDefaultLinkTracking`, on unless the group sets it to `Disabled` (changed in v6.0.5, was always `true`) |
 | OpenTracking      | Boolean | No       | Whether to enable open tracking. Same values as LinkTracking. Default: the user group's `EmailGatewayDefaultOpenTracking`, on unless the group sets it to `Disabled` (changed in v6.0.5, was always `true`) |
 | StrictFlags <Badge type="tip" text="New in v6.0.6" /> | Boolean | No | `true` refuses an unrecognised LinkTracking or OpenTracking value with error `9` (HTTP 422), one `Errors` entry per field, and no domain is created. |
@@ -317,6 +317,9 @@ curl -X POST https://example.com/api/v1/user.senderdomain \
 7: Sender domain create process failed (returned with HTTP 400)
 8: Sender domain could not be retrieved after creation (returned with HTTP 500)
 9: LinkTracking or OpenTracking has an unrecognised value (only with StrictFlags=true, HTTP 422). Message names the field. Added in v6.0.6
+10: SenderDomain is not a valid domain name (HTTP 422). Added in v6.0.11
+11: SenderDomain is a public suffix such as co.uk (HTTP 422). Added in v6.0.11
+12: SenderDomain is a mailbox provider domain such as gmail.com, or a subdomain of one (HTTP 422). Added in v6.0.11
 ```
 
 :::
