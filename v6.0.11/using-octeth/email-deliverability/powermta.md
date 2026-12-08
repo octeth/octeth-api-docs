@@ -53,6 +53,10 @@ The command asks for the Octeth server's IP address and domain name, the DMARC r
 
 Put the PowerMTA directives in `/etc/pmta/config`, or in a file it includes. The command also prints SQL that inserts a generic SMTP delivery server. Do not run it: add the delivery server in the staff area as [Step 8](#step-8-add-the-delivery-server-in-octeth) shows, so it gets the PowerMTA type.
 
+::: warning Keep the generated SMTP users for Octeth
+With `--vmta-routing`, anyone who logs in as a generated `smtp-user` can choose any virtual MTA or pool on the PowerMTA host with an `X-Virtual-MTA` header, including the IP addresses other customers send from. Use these credentials only for Octeth's own delivery server and never give them to users or third parties. The command prints this warning, and the source block it prints carries it as a comment. If someone needs direct SMTP relay, give them a separate `<smtp-user>` whose source has `process-x-virtual-mta no`.
+:::
+
 ## Step 2: The SMTP User and Source for Octeth
 
 Octeth logs in to PowerMTA as an SMTP user, and PowerMTA applies that user's source to every message Octeth sends. This is the block the command prints, with `process-x-job yes` added:
@@ -69,6 +73,8 @@ Octeth logs in to PowerMTA as an SMTP user, and PowerMTA applies that user's sou
         always-allow-relaying yes
         allow-auth true
         require-auth yes
+        # WARNING: process-x-virtual-mta yes lets anyone who logs in as this smtp-user choose any virtual MTA or pool on this host.
+        # Use this smtp-user only for Octeth's own delivery server. Never give it to users or third parties.
         process-x-virtual-mta yes
         process-x-job yes
         #remove-header return-path
@@ -86,7 +92,7 @@ What the settings do:
 - **`process-x-job yes`.** PowerMTA records the `X-Job` value as the accounting `jobId`, so each accounting record names the user and campaign. Without it `jobId` stays empty. Octeth does not need `jobId` to apply a record, but it lets you find a campaign's records in PowerMTA.
 - **`default-virtual-mta`.** The virtual MTA used when the delivery server's **Virtual MTA or pool** is empty.
 
-Set `process-x-virtual-mta yes` and `process-x-job yes` on Octeth's source only. Octeth removes any `X-Virtual-MTA` or `X-Job` header a sender adds to a message, on every delivery server type, before it adds its own, so a sender cannot pick a virtual MTA through Octeth. Another application that sends through a source with `process-x-virtual-mta yes` could. The one exception is an `X-Virtual-MTA` or `X-Job` header an administrator sets in the system-wide email headers under Settings: Octeth keeps it, and on a PowerMTA server it replaces the generated value, see [the behavior change note](../../api-reference/behavior-changes#custom-x-virtual-mta-and-x-job-headers-are-removed-from-outgoing-mail).
+Set `process-x-virtual-mta yes` and `process-x-job yes` on Octeth's source only. Octeth removes any `X-Virtual-MTA` or `X-Job` header a sender adds to a message, on every delivery server type, before it adds its own, so a sender cannot pick a virtual MTA through Octeth. That protection covers only mail Octeth sends. Anyone who logs in to PowerMTA directly with this `smtp-user` bypasses Octeth and can pick any virtual MTA or pool on the host, so use the generated credentials only for Octeth's own delivery server and never give them to users or third parties. The one exception is an `X-Virtual-MTA` or `X-Job` header an administrator sets in the system-wide email headers under Settings: Octeth keeps it, and on a PowerMTA server it replaces the generated value, see [the behavior change note](../../api-reference/behavior-changes#custom-x-virtual-mta-and-x-job-headers-are-removed-from-outgoing-mail).
 
 Keep the envelope sender Octeth sends. Leave `remove-header return-path` commented out and do not rewrite the MAIL FROM address: Octeth attributes every bounce and complaint through it.
 
