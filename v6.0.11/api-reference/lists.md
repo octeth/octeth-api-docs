@@ -130,6 +130,8 @@ curl -X POST https://example.com/api.php \
 26: confirmationemail.reltemplateid is required when confirmationemail.mode is Template
 27: confirmationemail.fromemail is on the administrator's forbidden From addresses list. Checked before the list is created, so nothing is written. Added in v6.0.2
 28: SenderEmailAddress is on the administrator's forbidden From addresses list. Checked before the list is created, so nothing is written. Added in v6.0.2
+31: confirmationemail.fromemail is at a sender domain that another account holds as an Enabled sender domain, and your account does not hold it with a passing DNS check. Checked before the list is created, so nothing is written. Added in v6.0.11
+32: SenderEmailAddress is at a sender domain that another account holds as an Enabled sender domain, and your account does not hold it with a passing DNS check. Checked before the list is created, so nothing is written. Added in v6.0.11
 30: Confirmation email creation failed; list and email were rolled back
 ```
 
@@ -320,6 +322,7 @@ curl -X POST https://example.com/api.php \
 24: Invalid email id for <FieldName> (v6.0.0)
 25: SenderEmailAddress is on the administrator's forbidden From addresses list. The list is not changed. Sending back the address the list already stores is not refused. Added in v6.0.2
 26: Invalid PublicSubscribeTurnstile value (use true or false), or the database migration that adds it has not run yet. Added in v6.0.10
+27: SenderEmailAddress is at a sender domain that another account holds as an Enabled sender domain, and your account does not hold it with a passing DNS check. The list is not changed. Sending back the address the list already stores is not refused. Added in v6.0.11
 ```
 
 ::: danger Behavior change (v6.0.0): the behaviour columns are validated
