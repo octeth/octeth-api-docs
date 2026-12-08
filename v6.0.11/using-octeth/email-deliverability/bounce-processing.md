@@ -237,7 +237,7 @@ The **Webhooks** tab shows bounce statistics from the webhook integration with y
 - **Soft Bounces** — Total soft bounces received via webhook.
 - **Unidentified** — Bounces that could not be classified.
 
-A 30-day chart breaks down webhook bounce volume by type. This tab also provides configuration templates for setting up MTA integrations. The tab also shows the GreenArrow event destination for `greenarrow.conf`, with the URL token hidden until you reveal it.
+A 30-day chart breaks down webhook bounce volume by type. This tab also shows the webhook URL and signature for MTA integrations. The PowerMTA card points to the delivery server: a PowerMTA delivery server's setup panel holds the event URL, the accounting directives and the bounce and relay domain files. The Logstash recipe is no longer shown on the screen. <Badge type="warning" text="Changed in v6.0.11" /> The tab also shows the GreenArrow event destination for `greenarrow.conf`, with the URL token hidden until you reveal it.
 
 [[SCREENSHOT: Bounce Processing Webhooks tab showing the 30-day bounce webhook chart with hard bounces, soft bounces, and unidentified bounces]]
 
@@ -381,6 +381,12 @@ KumoMTA's `bounce_classification` is `Uncategorized` unless KumoMTA has a bounce
 ### PowerMTA Integration
 
 [PowerMTA](https://www.sparkpost.com/powermta/) is a high-performance MTA commonly used for large-scale email delivery. The integration uses PowerMTA's accounting files and [Logstash](https://www.elastic.co/logstash) to forward bounce data to Octeth's webhook endpoint.
+
+::: tip New in v6.0.11
+Add PowerMTA as a delivery server with the MTA type **PowerMTA**. Its setup panel, on the Create page and the Edit page's Connection tab, gives the event URL (`/system/mta_events/pmta`, signed with the `X-Octeth-Signature` header), the `<acct-file>` directives that write every record Octeth reads (deliveries, deferrals, bounces, remote bounces and complaints), the `process-x-virtual-mta yes` and `process-x-job yes` source settings, and the commands that fetch the bounce and relay domain files.
+
+The Logstash pipeline below posts bounces only, to the legacy `?type=pmta` webhook URL, and keeps working for existing installs. Run one forwarder: running Logstash and the event forwarder together counts every bounce twice.
+:::
 
 #### Step 1: Configure PowerMTA Accounting Files
 
