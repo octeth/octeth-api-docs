@@ -7890,3 +7890,162 @@ curl -X POST https://example.com/api/v1/admin.screening.settings.update \
 ```
 
 :::
+
+## Get the Amazon SES Settings <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="POST" /> `/api/v1/admin.ses.settings.get`
+
+::: tip API Usage Notes
+- Authentication required: Admin API Key or admin session
+- Required privileges: `Settings` and `DeliveryServers`, checked by the command whatever `ADMIN_API_ENFORCE_PRIVILEGES` says
+- Rate limit: 100 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Returns the core Amazon SES settings: the account, the supported regions, the DKIM and MAIL FROM settings and the user IDs exempt from the sender identity status check. No secret is returned. The AWS secret access key, each region's SMTP password and the DKIM private key are reported only as stored or not.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `admin.ses.settings.get` |
+| SessionID | String | No | Session ID obtained from login |
+| APIKey | String | No | Admin API key |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/admin.ses.settings.get \
+  -H "Content-Type: application/json" \
+  -d '{"Command": "admin.ses.settings.get", "APIKey": "your-admin-api-key"}'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Settings": {
+    "Configured": true,
+    "AccessKeyID": "AKIA...",
+    "SecretAccessKeyStored": true,
+    "DefaultRegion": "us-east-1",
+    "DefaultRegionDNSRecord": "feedback-smtp.us-east-1.amazonses.com",
+    "SupportedRegions": ["us-east-1", "eu-west-1"],
+    "EnabledRegions": ["us-east-1"],
+    "Regions": [
+      {
+        "Region": "us-east-1",
+        "Enabled": true,
+        "SMTPHost": "email-smtp.us-east-1.amazonaws.com",
+        "DNSRecord": "feedback-smtp.us-east-1.amazonses.com",
+        "SMTPUsername": "AKIASMTPUSEREXAMPLE",
+        "SMTPPasswordStored": true,
+        "SNSTopicDelivery": "arn:aws:sns:us-east-1:123456789012:ses-delivery",
+        "SNSTopicBounce": "arn:aws:sns:us-east-1:123456789012:ses-bounce",
+        "SNSTopicComplaint": "arn:aws:sns:us-east-1:123456789012:ses-complaint"
+      }
+    ],
+    "SNSTopicDelivery": "",
+    "SNSTopicBounce": "",
+    "SNSTopicComplaint": "",
+    "DKIMSelector": "sl",
+    "DKIMBits": 1024,
+    "DKIMPrivateKeyStored": true,
+    "DKIMPublicKey": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQ...",
+    "MailFromSubdomain": "sl",
+    "SenderIdentityStatusCheckWhitelistedUserIDs": [12, 31]
+  },
+  "SNSEndpointPaths": {
+    "delivery": "/app/amazonses/sns/delivery",
+    "bounce": "/app/amazonses/sns/bounce",
+    "complaint": "/app/amazonses/sns/complaint"
+  },
+  "KnownRegions": {"us-east-1": "US East (N. Virginia)", "eu-west-1": "Europe (Ireland)"}
+}
+```
+
+```txt [Error Codes]
+99999: Not enough privileges (Settings and DeliveryServers are both required)
+```
+
+:::
+
+`Configured` is true when an access key ID, its secret and a default region are stored. The top-level `SNSTopic*` fields are the default region's fallback topics, used when any of that region's own three topics is empty. `KnownRegions` lists the AWS regions Amazon SES runs in. Any region code is accepted.
+
+## Update the Amazon SES Settings <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="POST" /> `/api/v1/admin.ses.settings.update`
+
+::: tip API Usage Notes
+- Authentication required: Admin API Key or admin session
+- Required privileges: `Settings` and `DeliveryServers`, checked by the command whatever `ADMIN_API_ENFORCE_PRIVILEGES` says
+- Rate limit: 30 requests per 60 seconds
+- Not available in demo mode
+:::
+
+A partial update: a setting not sent is left alone. Every value is checked before anything is written, so one invalid value saves nothing. Secrets are encrypted at rest and never returned.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `admin.ses.settings.update` |
+| AccessKeyID | String | No | The AWS access key ID, 16 to 128 upper-case letters and digits. Empty clears it together with the secret |
+| SecretAccessKey | String | No | The AWS secret access key. Blank or omitted keeps the stored one while `AccessKeyID` is unchanged. A new `AccessKeyID` needs its secret in the same call |
+| DefaultRegion | String | No | The region code of the account calls and the sending quota check, for example `us-east-1`. Empty for none |
+| DefaultRegionDNSRecord | String | No | The MX value of the default region's MAIL FROM domain, at most 253 characters with no spaces or quotes |
+| SNSTopicDelivery, SNSTopicBounce, SNSTopicComplaint | String | No | The default region's fallback SNS topic ARNs. Empty for none |
+| Regions | Object or JSON string | No | Region code => `{Enabled, DNSRecord, SMTPUsername, SMTPPassword, SNSTopicDelivery, SNSTopicBounce, SNSTopicComplaint}`. Replaces the set of supported regions: a region left out is removed. A field left out of a stored region keeps its value. A blank `SMTPPassword` keeps the stored one while that region's `SMTPUsername` is unchanged. An enabled region needs an SMTP username and password |
+| DKIMSelector | String | No | Letters, digits, dashes and dots, at most 63 characters (default `sl`) |
+| DKIMBits | Integer | No | `1024` or `2048`, the length of the next generated key pair |
+| DKIMPrivateKey | String | No | An RSA private key of 1024 or 2048 bits, PEM or base64. `DKIMBits` and the public key follow from it. Blank keeps the stored key |
+| GenerateDKIMKeys | Boolean | No | `true` makes a new key pair of `DKIMBits` and replaces the stored one |
+| RemoveDKIMKeys | Boolean | No | `true` clears the stored key pair |
+| MailFromSubdomain | String | No | One DNS label, at most 63 characters (default `sl`) |
+| SenderIdentityStatusCheckWhitelistedUserIDs | Array or String | No | User IDs exempt from the sender identity status check, as an array or a comma-separated list. Replaces the list |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/admin.ses.settings.update \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "admin.ses.settings.update",
+    "APIKey": "your-admin-api-key",
+    "DefaultRegion": "eu-west-1",
+    "Regions": {
+      "eu-west-1": {"Enabled": true, "SMTPUsername": "AKIA...", "SMTPPassword": "your-ses-smtp-password"}
+    }
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Changed": ["DefaultRegion", "Regions"],
+  "Settings": { "...": "as admin.ses.settings.get, read after the write" }
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 2,
+  "ErrorText": "Regions.eu-west-1.SMTPPassword is required for an enabled region. Nothing was saved.",
+  "InvalidSettings": {"Regions.eu-west-1.SMTPPassword": "is required for an enabled region"}
+}
+```
+
+```txt [Error Codes]
+1: Nothing to update, no setting was sent
+2: A value is invalid. InvalidSettings names each field with the reason, and nothing was saved
+3: The settings could not be saved
+99999: Not enough privileges (Settings and DeliveryServers are both required)
+```
+
+:::
+
+`Changed` lists setting names, never values. An error text never repeats a submitted value.

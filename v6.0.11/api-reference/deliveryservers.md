@@ -40,9 +40,10 @@ Delivery server management endpoints for creating, updating, deleting, retrievin
 | SenderRotation | String | No | `Enabled` to store `Domains.sender_rotation = true` (default false). Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | SenderRotation_Settings | String | No | Stored as `Domains.sender_rotation_settings`. Before v5.9.6 this parameter was accepted by `deliveryserver.update` only and silently dropped on create |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`) |
-| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow` or `kumomta`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), and a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers). Error `20` for any other value |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow`, `kumomta` or `ses`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers), and an `ses` server sends through the Amazon SES SMTP endpoint of `MtaRegion`, see [Amazon SES servers](#amazon-ses-delivery-servers). Error `20` for any other value |
 | MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`) |
 | MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta` |
+| MtaRegion | String | With `MtaType` `ses` | <Badge type="tip" text="New in v6.0.11" /> The AWS region code of an `ses` server, for example `eu-west-1`. Octeth derives the SMTP host from it, so `SendMethodSMTPHost` is not needed and is replaced when sent. Error `23` when it is missing or not a region code. Ignored with the other types |
 
 ::: code-group
 
@@ -104,9 +105,10 @@ curl -X POST https://example.com/api.php \
 16: Invalid email address value for domainsettings_enforcedfrom
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
-20: Invalid mtatype value (smtp, greenarrow, kumomta) (New in v6.0.11)
+20: Invalid mtatype value (smtp, greenarrow, kumomta, ses) (New in v6.0.11)
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
+23: Missing or invalid mtaregion value. An Amazon SES server needs an AWS region code such as us-east-1. (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
@@ -155,6 +157,33 @@ require_authz = ["octeth"]         # only Octeth's SMTP AUTH user may pick this 
 ```
 
 Call `queue_helper:apply(msg)` in `smtp_server_message_received`, before DKIM signing. Each campaign gets its own scheduled queue per tenant and domain, so a `max_message_rate` applies per campaign: use `overall_max_message_rate` on the tenant for a limit across all of them.
+
+### Amazon SES delivery servers <Badge type="tip" text="New in v6.0.11" /> {#amazon-ses-delivery-servers}
+
+A delivery server with `MtaType` `ses` connects to the Amazon SES SMTP endpoint of its region, `email-smtp.<MtaRegion>.amazonaws.com`. Use the SES SMTP credentials of that region as `SendMethodSMTPUsername` and `SendMethodSMTPPassword`, port `587` with `tls`. Octeth adds no MTA header for it. `deliveryserver.get` and `deliveryservers.get` return `mta_type`, `region` and the derived `smtp_host` in `ConnectionParams` for an `ses` server.
+
+A server saved before this type with an `amazonaws.com` host is still treated as an Amazon SES server, so it keeps working unchanged. The account and region settings, the DKIM key pair and the MAIL FROM subdomain are edited with [`admin.ses.settings.update`](./admin#update-the-amazon-ses-settings) or on the staff Delivery > Amazon SES screen.
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/deliveryserver.create \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "deliveryserver.create",
+    "APIKey": "your-admin-api-key",
+    "DeliveryServerName": "SES Ireland",
+    "MtaType": "ses",
+    "MtaRegion": "eu-west-1",
+    "SendMethodSMTPPort": 587,
+    "SendMethodSMTPSecure": "tls",
+    "SendMethodSMTPTimeout": 10,
+    "SendMethodSMTPAuth": true,
+    "SendMethodSMTPUsername": "AKIA...",
+    "SendMethodSMTPPassword": "your-ses-smtp-password",
+    "DomainSettings_LinkTracking": "click.example.com",
+    "DomainSettings_OpenTracking": "track.example.com",
+    "DomainSettings_MFrom": "bounces.example.com"
+  }'
+```
 
 ## Clone a Delivery Server <Badge type="tip" text="New in v6.0.1" />
 
@@ -338,9 +367,10 @@ Read the stored outcome back with `deliveryserver.get`: `VerificationResults` ho
 | SenderInfoAsFrom | String | No | Use sender info as From: "Enabled" or "Disabled" |
 | SenderRotation | String | No | Enable sender rotation: "Enabled" or "Disabled" |
 | FallbackDeliveryServerID | Integer | No | <Badge type="tip" text="New in v6.0.8" /> The delivery server that takes over this server's Email Gateway and autoresponder email while it is down. Empty or `0` is none. It must be another, existing server that is not archived (error `18`). Omit it to keep the stored fallback |
-| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow` or `kumomta`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), and a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers). Error `20` for any other value. Omit it to keep the stored type, pool and mail class |
+| MtaType | String | No | <Badge type="tip" text="New in v6.0.11" /> `smtp` (default), `greenarrow`, `kumomta` or `ses`. A `greenarrow` server adds GreenArrow's routing and attribution headers to every message it sends, see [GreenArrow servers](#greenarrow-delivery-servers), a `kumomta` server adds KumoMTA's tenant and campaign headers, see [KumoMTA servers](#kumomta-delivery-servers), and an `ses` server sends through the Amazon SES SMTP endpoint of `MtaRegion`, see [Amazon SES servers](#amazon-ses-delivery-servers). Error `20` for any other value. Omit it to keep the stored type, pool and mail class |
 | MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`). Omit it to keep the stored pool, unless `MtaType` changes the server's type |
 | MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta`. Omit it to keep the stored mail class |
+| MtaRegion | String | No | <Badge type="tip" text="New in v6.0.11" /> The AWS region code of an `ses` server. Omit it to keep the stored region. Sent alone, it moves a stored `ses` server to another region. Octeth derives the SMTP host from it, so a region change is a host change: a blank `SendMethodSMTPPassword` then clears the stored password, as for any host change. Error `23` when it is not a region code |
 
 ::: tip The stored SMTP password is kept when omitted (v6.0.1)
 `deliveryserver.update` replaces the server's `ConnectionParams` and `Domains` as a whole. `deliveryserver.get` and `deliveryservers.get` never return `smtp_password`, so an integration cannot read it back and resend it. When the request omits `SendMethodSMTPPassword`, the stored password is kept. Before v6.0.1 an omitted password was stored as empty, which broke the server's sending.
@@ -412,9 +442,10 @@ curl -X POST https://example.com/api.php \
 17: Delivery server not found
 18: Invalid FallbackDeliveryServerID (New in v6.0.8)
 19: A fallback server needs the database migration of this version (New in v6.0.8)
-20: Invalid mtatype value (smtp, greenarrow, kumomta) (New in v6.0.11)
+20: Invalid mtatype value (smtp, greenarrow, kumomta, ses) (New in v6.0.11)
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
+23: Missing or invalid mtaregion value. An Amazon SES server needs an AWS region code such as us-east-1. (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
