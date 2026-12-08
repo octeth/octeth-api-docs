@@ -44,6 +44,9 @@ Delivery server management endpoints for creating, updating, deleting, retrievin
 | MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. With `MtaType` `powermta`, the PowerMTA virtual MTA or virtual MTA pool sent as `X-Virtual-MTA`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`) |
 | MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta` or `powermta` |
 | MtaRegion | String | With `MtaType` `ses` | <Badge type="tip" text="New in v6.0.11" /> The AWS region code of an `ses` server, for example `eu-west-1`. Octeth derives the SMTP host from it, so `SendMethodSMTPHost` is not needed and is replaced when sent. Error `23` when it is missing or not a region code. Ignored with the other types |
+| MgmtUrl | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `powermta`, the base URL of PowerMTA's management API (web monitor), for example `http://10.0.0.5:8080`: http or https, a host and an optional port, with no username, password, query or fragment, at most 255 characters. Empty removes the management settings. Ignored with the other types. Error `24` when invalid. See [PowerMTA management API](#powermta-management-api) |
+| MgmtUsername | String | No | <Badge type="tip" text="New in v6.0.11" /> Username for HTTP Basic authentication against the management API. 1 to 128 printable characters, no spaces or colons. Empty clears it. Error `25` when invalid |
+| MgmtPassword | String | No | <Badge type="tip" text="New in v6.0.11" /> Password for HTTP Basic authentication against the management API. Up to 255 characters, no control characters. Write-only: stored encrypted and never returned. Error `26` when invalid |
 
 ::: code-group
 
@@ -109,6 +112,9 @@ curl -X POST https://example.com/api.php \
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
 23: Missing or invalid mtaregion value. An Amazon SES server needs an AWS region code such as us-east-1. (New in v6.0.11)
+24: Invalid mgmturl value (New in v6.0.11)
+25: Invalid mgmtusername value (New in v6.0.11)
+26: Invalid mgmtpassword value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
@@ -177,6 +183,33 @@ PowerMTA reads `X-Virtual-MTA` only when the SMTP source Octeth connects through
     default-virtual-mta vmta-default
 </source>
 ```
+
+#### PowerMTA management API <Badge type="tip" text="New in v6.0.11" /> {#powermta-management-api}
+
+A `powermta` server can also carry the address of PowerMTA's management API in `MgmtUrl`, with `MgmtUsername` and `MgmtPassword` for HTTP Basic authentication. On `deliveryserver.update`, an omitted value keeps the stored one. When `MgmtUrl` changes to a different scheme, host or port and `MgmtPassword` is omitted, the stored password is cleared, so a password is never sent to an address it was not entered for.
+
+Octeth reads `/status?format=xml` and `/queues?format=xml` from that URL once a minute and shows the result to staff: whether PowerMTA answered, the queued recipients and domains, and the virtual MTAs with a paused queue, a queue in backoff or a delivery error. A read is kept for one hour and never marks the server down. PowerMTA answers only the addresses its `http-access` directive allows, so add Octeth's address with `monitor` access, and keep the port off the public internet:
+
+```
+http-access 203.0.113.10 monitor
+```
+
+`deliveryserver.get` and `deliveryservers.get` return `mgmt_url` and `mgmt_username` in `ConnectionParams` and a top-level `HasMgmtPassword` for a server with a management URL. The password is never returned. Responses for servers without a management URL are unchanged.
+
+`admin.deliveryservers.health.get` adds `PowerMta` to such a server's entry:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| ReadAt | String | When the read ran, ISO 8601 |
+| Reachable | Boolean | Whether `/status` answered with a readable document |
+| Error | String | Why the read failed, empty when reachable |
+| Version | String | PowerMTA version |
+| QueuedRecipients | Integer | Recipients queued (SMTP plus pipe) |
+| QueuedDomains | Integer | Domains queued |
+| QueuesRead | Boolean | Whether `/queues` was read |
+| QueuesError | String | Why `/queues` failed, empty otherwise |
+| VirtualMtaCount | Integer | Virtual MTAs with mail queued |
+| VirtualMtasWithProblems | Array | Up to 20 virtual MTAs with a paused queue, a queue in backoff or a delivery error, largest queue first. Each has `Name`, `QueuedRecipients`, `PausedQueues`, `BackoffQueues`, `QueuesWithErrors` and `LastError` |
 
 ### Amazon SES delivery servers <Badge type="tip" text="New in v6.0.11" /> {#amazon-ses-delivery-servers}
 
@@ -391,6 +424,9 @@ Read the stored outcome back with `deliveryserver.get`: `VerificationResults` ho
 | MtaPool | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow Virtual MTA or routing rule name sent as `X-GreenArrow-MtaID`. With `MtaType` `kumomta`, the KumoMTA tenant sent as `X-Tenant`. With `MtaType` `powermta`, the PowerMTA virtual MTA or virtual MTA pool sent as `X-Virtual-MTA`. 1 to 64 letters, digits, dots, hyphens or underscores, or empty for none (error `21`). Omit it to keep the stored pool, unless `MtaType` changes the server's type |
 | MtaMailClass | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `greenarrow`, the GreenArrow mail class sent as `X-GreenArrow-MailClass`. 1 to 64 letters, digits or underscores, or empty for none (error `22`). Ignored with `MtaType` `kumomta` or `powermta`. Omit it to keep the stored mail class |
 | MtaRegion | String | No | <Badge type="tip" text="New in v6.0.11" /> The AWS region code of an `ses` server. Omit it to keep the stored region. Sent alone, it moves a stored `ses` server to another region. Octeth derives the SMTP host from it, so a region change is a host change: a blank `SendMethodSMTPPassword` then clears the stored password, as for any host change. Error `23` when it is not a region code |
+| MgmtUrl | String | No | <Badge type="tip" text="New in v6.0.11" /> With `MtaType` `powermta`, the base URL of PowerMTA's management API (web monitor), for example `http://10.0.0.5:8080`: http or https, a host and an optional port, with no username, password, query or fragment, at most 255 characters. Empty removes the management settings. Ignored with the other types. Error `24` when invalid. See [PowerMTA management API](#powermta-management-api) |
+| MgmtUsername | String | No | <Badge type="tip" text="New in v6.0.11" /> Username for HTTP Basic authentication against the management API. 1 to 128 printable characters, no spaces or colons. Empty clears it. Error `25` when invalid |
+| MgmtPassword | String | No | <Badge type="tip" text="New in v6.0.11" /> Password for HTTP Basic authentication against the management API. Up to 255 characters, no control characters. Write-only: stored encrypted and never returned. Error `26` when invalid |
 
 ::: tip The stored SMTP password is kept when omitted (v6.0.1)
 `deliveryserver.update` replaces the server's `ConnectionParams` and `Domains` as a whole. `deliveryserver.get` and `deliveryservers.get` never return `smtp_password`, so an integration cannot read it back and resend it. When the request omits `SendMethodSMTPPassword`, the stored password is kept. Before v6.0.1 an omitted password was stored as empty, which broke the server's sending.
@@ -466,6 +502,9 @@ curl -X POST https://example.com/api.php \
 21: Invalid mtapool value (New in v6.0.11)
 22: Invalid mtamailclass value (New in v6.0.11)
 23: Missing or invalid mtaregion value. An Amazon SES server needs an AWS region code such as us-east-1. (New in v6.0.11)
+24: Invalid mgmturl value (New in v6.0.11)
+25: Invalid mgmtusername value (New in v6.0.11)
+26: Invalid mgmtpassword value (New in v6.0.11)
 99999: Not enough privileges (the admin account does not hold DeliveryServers)
 ```
 
@@ -1147,6 +1186,7 @@ curl -X POST https://example.com/api.php \
 | FallbackDeliveryServerID | Integer or null | The stored fallback server |
 | FallbackUsable | Boolean | `false` when there is no fallback, or it is archived or deleted |
 | RoutesToDeliveryServerID | Integer | Where its email goes now: the fallback while it is down and the fallback can send, otherwise itself |
+| PowerMta | Object or null | <Badge type="tip" text="New in v6.0.11" /> Only on a PowerMTA server with a management URL: the last read of its management API, or `null` before the first read. It never changes `IsDown`. See [PowerMTA management API](#powermta-management-api) |
 
 ## Mark a Delivery Server Down <Badge type="tip" text="New in v6.0.8" />
 
