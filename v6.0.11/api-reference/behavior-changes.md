@@ -68,6 +68,10 @@ Octeth now removes every `X-Tenant`, `X-Campaign` and `X-KumoRef` header a sende
 
 The envelope sender of campaign and autoresponder mail changes from `bounce-<six numbers>@<bounce domain>` to `bounce-b2-<six IDs>-<signature>@<bounce domain>`, with each ID in lower-case base 36 and a signature of ten hexadecimal characters. The old numbers grew two to three digits per ID and could pass the 64-character limit SMTP sets on the local part, so a receiving server could reject or rewrite the address and the bounce would not be attributed. The new local part is at most 62 characters. Bounces, deliveries and complaints for mail sent in the earlier format are still applied, under the rules on the [bounce processing page](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint) (octeth/oempro#4563).
 
+### `sender.domains` lists enabled sender domains only
+
+Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) format now lists only sender domains whose status is Enabled, with their bounce domains. Before v6.0.11 the `json`, `powermta-bounce-domains` and `powermta-relay-domains` outputs also listed domains that were pending approval, disabled, suspended, blocked or deleted. A domain appears in the output once it is enabled, the same moment Octeth starts sending from it. The new `kumomta-listener-domains` output lists the bounce domains only, with `log_oob` and `log_arf` (octeth/oempro#4650).
+
 ## Upgrade checklist
 
 - If you use the Amazon SES plugin, enter every SNS topic your SES configuration sets publish to in the plugin settings for its region (or in the plugin `.env` for the default region), and check the host clock is synced by NTP.
@@ -80,6 +84,7 @@ The envelope sender of campaign and autoresponder mail changes from `bounce-<six
 - If Octeth sends through KumoMTA, set the delivery server's `MtaType` to `kumomta` and its `MtaPool`, and set `require_authz` on each tenant in `queues.toml`.
 - If a downstream system reads an `X-Campaign`, `X-Tenant` or `X-KumoRef` header your senders set, it no longer receives it.
 - If you run a custom unsubscribe form that posts to `unsubscribe.php`, make it send `FormValue_EmailAddress` and `FormValue_ListID`: a subscriber ID alone is refused.
+- If you load `sender.domains` output into an MTA to set up a domain before it is approved, expect the domain to appear only once it is enabled.
 - If an MTA rule, log parser or mailbox filter matches the campaign return path with a pattern of digits only, allow letters and the `b2-` marker, see [bounce processing](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint).
 
 ---
