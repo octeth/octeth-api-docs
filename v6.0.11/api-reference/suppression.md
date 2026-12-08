@@ -887,6 +887,8 @@ Deletes email suppression rows as an admin, the counterpart of `suppression.impo
 
 `FailedSuppressionIDs` lists ids that were non-numeric, did not exist, or belong to an account outside a restricted sub-admin's reach.
 
+When Octeth manages Amazon SES, a delete by an unrestricted admin (or the master key) that removes at least one row also removes those addresses from the AWS account suppression list in every configured region. A restricted sub-admin's delete removes only the Octeth rows in its reach and leaves the AWS list unchanged, because that list is shared by every account sending through the AWS account. A call that deletes no row never changes the AWS list. The response is the same in every case.
+
 ::: code-group
 
 ```bash [Example Request (by id list)]
