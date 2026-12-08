@@ -211,6 +211,10 @@ http-access 203.0.113.10 monitor
 | VirtualMtaCount | Integer | Virtual MTAs with mail queued |
 | VirtualMtasWithProblems | Array | Up to 20 virtual MTAs with a paused queue, a queue in backoff or a delivery error, largest queue first. Each has `Name`, `QueuedRecipients`, `PausedQueues`, `BackoffQueues`, `QueuesWithErrors` and `LastError` |
 
+#### PowerMTA detection <Badge type="tip" text="New in v6.0.11" /> {#powermta-detection}
+
+Octeth reads the SMTP greeting and EHLO reply of each generic `smtp` delivery server, from the health check (once, then weekly) and from "Send test and check DNS" in the staff area, without logging in or sending mail. When they name PowerMTA, `deliveryserver.get` and `deliveryservers.get` return `detected_mta` `powermta` in `ConnectionParams`. It is a hint and does not change how Octeth sends. Switch the server with `deliveryserver.update` and `MtaType` `powermta`. `deliveryserver.update` keeps the hint while the server's host and port stay, and drops it when either changes. Servers with no hint return no `detected_mta` key.
+
 ### Amazon SES delivery servers <Badge type="tip" text="New in v6.0.11" /> {#amazon-ses-delivery-servers}
 
 A delivery server with `MtaType` `ses` connects to the Amazon SES SMTP endpoint of its region, `email-smtp.<MtaRegion>.amazonaws.com`. Use the SES SMTP credentials of that region as `SendMethodSMTPUsername` and `SendMethodSMTPPassword`, port `587` with `tls`. Octeth adds no MTA header for it. `deliveryserver.get` and `deliveryservers.get` return `mta_type`, `region` and the derived `smtp_host` in `ConnectionParams` for an `ses` server.
@@ -707,7 +711,7 @@ curl -X POST https://example.com/api.php \
 - Authentication required: Admin API Key
 - Required privilege: `DeliveryServers`, checked even when `ADMIN_API_ENFORCE_PRIVILEGES` is off, as the classic Delivery servers screen did (answers `99999` without it)
 - v1 REST alias: `GET /api/v1/deliveryserver.get`. Legacy access via `/api.php` is also supported
-- `ConnectionParams.smtp_password` is never returned; `HasSMTPPassword` says whether one is stored. <Badge type="warning" text="Changed in v6.0.1" /> `ConnectionParams` carries only `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_timeout`, `smtp_auth` and `smtp_username`, plus `mta_type`, `pool` and `mail_class` for a GreenArrow server (v6.0.11), and only those the server has stored. Any other stored key is left out. Credential keys nested inside a returned value (such as `smtp_password`, `ConnectionParams`, `Password` or `APIKey`) are also removed, and the same removal applies to `Domains` and `VerificationResults`. Since v6.0.1, `deliveryserver.update` keeps the stored password when `SendMethodSMTPPassword` is omitted, so a client editing a server does not need to hold it.
+- `ConnectionParams.smtp_password` is never returned; `HasSMTPPassword` says whether one is stored. <Badge type="warning" text="Changed in v6.0.1" /> `ConnectionParams` carries only `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_timeout`, `smtp_auth` and `smtp_username`, plus `mta_type`, `pool` and `mail_class` for a GreenArrow server (v6.0.11), `detected_mta` for a generic SMTP server Octeth detected as PowerMTA (v6.0.11, see [PowerMTA detection](#powermta-detection)), and only those the server has stored. Any other stored key is left out. Credential keys nested inside a returned value (such as `smtp_password`, `ConnectionParams`, `Password` or `APIKey`) are also removed, and the same removal applies to `Domains` and `VerificationResults`. Since v6.0.1, `deliveryserver.update` keeps the stored password when `SendMethodSMTPPassword` is omitted, so a client editing a server does not need to hold it.
 - Since v6.0.1, `deliveryservers.get` returns the same object for each server.
 - `UserGroupAssignments` / `IsAllocated` are the same reverse map `deliveryservers.get` computes from every user group's `TargetDeliveryServerID_*` options.
 :::
