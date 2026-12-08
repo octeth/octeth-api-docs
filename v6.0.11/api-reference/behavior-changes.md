@@ -32,6 +32,10 @@ A caller authenticated as the user (a user API key or a `SessionID`) must now se
 
 Unsubscribe and suppression links (`/u/`, `u.php`, `/s/`) and the `List-Unsubscribe` header URL now carry a keyed tag over the IDs they name. A link whose IDs were changed, or whose tag is malformed, opts nobody out: the page answers HTTP 404 with "Link not valid", for a one-click POST too. Links in mail sent before the upgrade keep working for 90 days after it when Octeth's own send records show the mail went to that subscriber: a campaign that started sending before the upgrade with the subscriber in its send queue, an autoresponder email to the subscriber that was due before the upgrade, or an email gateway message queued before it. Any other untagged list link, and every untagged list link after the 90 days, opens a form that asks for the email address and unsubscribes it from that list, while a one-click POST on such a link opts nobody out. An untagged email gateway link that does not qualify shows the "Link not valid" page. A direct POST to `unsubscribe.php`, such as the unsubscribe form [`listintegration.generateunsubscriptionformhtmlcode`](/v6.0.11/api-reference/lists) builds, now selects the subscriber by `FormValue_EmailAddress` only: `FormValue_SubscriberID`, `FormValue_CampaignID`, `FormValue_AutoResponderID` and `FormValue_EmailID` are ignored there, so a form that posts only a subscriber ID is refused. Before v6.0.11 anyone could build an unsubscribe link, or post to `unsubscribe.php`, for any subscriber of any account (octeth/oempro#4623).
 
+### `sender.domains` `powermta-relay-domains` lists return-path domains only
+
+The `powermta-relay-domains` output of [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) now prints one `relay-domain <domain>` line per return-path (bounce) domain of an enabled sender domain, for example `relay-domain mail.example.com`, the same domains `powermta-bounce-domains` lists. Before v6.0.11 it printed `relay-domain [*.]<sender domain>` for each sender domain. A PowerMTA configuration that includes this output accepts asynchronous bounces for the return-path domains, and no longer accepts mail for the sender domains or their other subdomains through it (octeth/oempro#4651).
+
 ## Tier 2: shape and value changes
 
 ### A failed opt-in confirmation email no longer fails the subscription
@@ -85,6 +89,7 @@ Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-doma
 - If a downstream system reads an `X-Campaign`, `X-Tenant` or `X-KumoRef` header your senders set, it no longer receives it.
 - If you run a custom unsubscribe form that posts to `unsubscribe.php`, make it send `FormValue_EmailAddress` and `FormValue_ListID`: a subscriber ID alone is refused.
 - If you load `sender.domains` output into an MTA to set up a domain before it is approved, expect the domain to appear only once it is enabled.
+- If your PowerMTA configuration includes the `powermta-relay-domains` output of `sender.domains`, regenerate it after upgrading. It now lists return-path domains only.
 - If an MTA rule, log parser or mailbox filter matches the campaign return path with a pattern of digits only, allow letters and the `b2-` marker, see [bounce processing](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint).
 
 ---
