@@ -677,6 +677,7 @@ The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.1
 | AdminAPIKey | String  | No       | Admin API key (master or per-sub-admin)                                      |
 | Reveal      | Integer | No       | `1` (or `true`) to include `SignatureSecret`. Any other value leaves it out |
 | GreenArrow  | Integer | No       | `1` (or `true`) to add the GreenArrow event URL fields. Without it the response is unchanged <Badge type="tip" text="New in v6.0.11" /> |
+| Ses         | Integer | No       | `1` (or `true`) to add the Amazon SES SNS endpoint fields. Without it the response is unchanged <Badge type="tip" text="New in v6.0.11" /> |
 
 ::: code-group
 
@@ -758,5 +759,21 @@ Example response with `Reveal=1` and `GreenArrow=1`:
   "GreenArrowEventsURL": "https://example.com/system/mta_events/greenarrow/",
   "GreenArrowTokenRevealed": true,
   "GreenArrowToken": "<64 hex characters>"
+}
+```
+
+With `Ses=1` the response also carries `AmazonSesEndpoints`, an object with one entry per event (`delivery`, `bounce`, `complaint`). Nothing in it is secret, so it is returned without `Reveal`:
+
+| Field | Type | Description |
+|---|---|---|
+| URL | String | The endpoint to subscribe the event's SNS topic to, for example `https://example.com/system/mta_events/ses/bounce` |
+| LegacyURL | String | The Amazon SES plugin's endpoint, for example `https://example.com/app/amazonses/sns/bounce`. Topics subscribed to it keep working |
+| TopicConfigured | Boolean | The Amazon SES settings name an SNS topic for the event. Without one, every SNS message for the event is refused |
+
+```json
+"AmazonSesEndpoints": {
+  "delivery": {"URL": "https://example.com/system/mta_events/ses/delivery", "LegacyURL": "https://example.com/app/amazonses/sns/delivery", "TopicConfigured": true},
+  "bounce": {"URL": "https://example.com/system/mta_events/ses/bounce", "LegacyURL": "https://example.com/app/amazonses/sns/bounce", "TopicConfigured": true},
+  "complaint": {"URL": "https://example.com/system/mta_events/ses/complaint", "LegacyURL": "https://example.com/app/amazonses/sns/complaint", "TopicConfigured": false}
 }
 ```
