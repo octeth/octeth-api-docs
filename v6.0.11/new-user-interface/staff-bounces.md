@@ -64,11 +64,11 @@ The signature is the `BOUNCE_WEBHOOK_SECRET` value in `.oempro_env`. From v6.0.1
 
 When the screen says no signature is configured, `BOUNCE_WEBHOOK_SECRET` is empty and `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set either. Set `BOUNCE_WEBHOOK_SECRET` before you turn authentication on. A refused bounce POST is logged and counted, and `./cli/octeth.sh health:check` reports it, see `BOUNCE_WEBHOOK_SECRET` under Bounce Webhook Authentication on [the configuration page](../getting-started/octeth-configuration).
 
-### Sender configuration for PowerMTA
+### PowerMTA <Badge type="warning" text="Changed in v6.0.11" />
 
-The **Logstash pipeline** card holds a Logstash configuration that reads PowerMTA's bounce accounting files and posts every bounce to the webhook, with the signature header. Until you reveal the signature it shows `SIGNATURE_SECRET_PLACEHOLDER` in its place, so reveal it first and then copy the pipeline.
+The **PowerMTA** card points to the delivery server. Choose PowerMTA as the MTA type on the Delivery servers screen: the server's setup panel holds the event URL, the accounting directives and the bounce and relay domain files, and the forwarder signs each post with the signature header above. See [PowerMTA Setup](../using-octeth/email-deliverability/powermta).
 
-The **PowerMTA accounting** card holds the directives to add to `/etc/pmta/config`, so PowerMTA writes the files the pipeline reads.
+A Logstash pipeline that posts PowerMTA bounces to the webhook URL ending in `?type=pmta` keeps working, but it records bounces only. Run one forwarder: when you switch to the delivery server setup, stop Logstash, or every bounce is counted twice. Before v6.0.11 this card held the Logstash pipeline and the PowerMTA accounting directives.
 
 For fluentd, use the same webhook URL ending in `?type=fluentd` and send the same header.
 

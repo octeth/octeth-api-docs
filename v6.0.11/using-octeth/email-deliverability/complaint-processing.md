@@ -54,7 +54,7 @@ When a spam complaint is received, Octeth follows a multi-step process to identi
 
 1. **Complaint is generated** — The recipient clicks "Mark as Spam" in their email client.
 2. **Email provider sends FBL report** — The provider sends an ARF-formatted email or webhook notification back to the sender.
-3. **Octeth receives the complaint** — The complaint arrives through one of several channels: email pipe, POP3 mailbox polling, PowerMTA `f` accounting records posted to `process_pmta_log_file`, or third-party email service webhook. The bounce webhook is not one of them.
+3. **Octeth receives the complaint** — The complaint arrives through one of several channels: email pipe, POP3 mailbox polling, PowerMTA `f` accounting records posted to the MTA event endpoint or to `process_pmta_log_file`, or third-party email service webhook. The bounce webhook is not one of them.
 4. **Subscriber is identified** — Octeth extracts the `X-MessageID` header from the original email embedded in the FBL report. This header contains encoded identifiers for the campaign, subscriber, list, and user account.
 5. **Subscriber is unsubscribed** — The subscriber is automatically unsubscribed from the list with the channel recorded as "SPAM complaint."
 6. **Email is added to suppression list** — The subscriber's email address is added to the global suppression list to prevent any future delivery, even if the address is added to a new list later.
@@ -107,7 +107,7 @@ The bounce mailbox also accepts complaints sent to `complaint@` your bounce doma
 
 ### PowerMTA Accounting Records
 
-When PowerMTA receives FBL reports itself, it logs each complaint as an `f` (feedback loop) accounting record. A log shipper posts these records to the `process_pmta_log_file` API command, and the PowerMTA log processor handles them. The bounce webhook does not accept complaints: it registers every row it receives as a bounce, so a log shipper set up only for bounces forwards no complaints.
+When PowerMTA receives FBL reports itself, it logs each complaint as an `f` (feedback loop) accounting record. From v6.0.11 a forwarder posts these records, with the rest of PowerMTA's accounting records, to the MTA event endpoint, see [PowerMTA Setup](./powermta). Installs set up earlier may post them to the `process_pmta_log_file` API command instead, which the PowerMTA log processor handles. The bounce webhook does not accept complaints: it registers every row it receives as a bounce, so a log shipper set up only for bounces forwards no complaints.
 
 See the [Integrating with Third-Party MTAs](#integrating-with-third-party-mtas) section for setup instructions.
 
@@ -145,12 +145,13 @@ The bounce webhook (`/system/bounce_webhook`) registers every row it receives as
 
 ### PowerMTA Integration
 
-PowerMTA complaints reach Octeth in one of two ways:
+PowerMTA complaints reach Octeth in one of three ways:
 
 1. **FBL report emails.** Point your ISP feedback loop registrations at the **FBL Incoming Email Address** and let Octeth read the reports through the [email pipe](#email-pipe-direct-fbl) or [POP3 mailbox polling](#pop3-mailbox-polling). Octeth identifies the subscriber from the `X-MessageID` header of the original message. No PowerMTA accounting setup is needed for this path.
-2. **PowerMTA `f` accounting records.** PowerMTA receives the FBL reports itself and logs each one as an `f` record. A log shipper posts these records to the `process_pmta_log_file` API command, which handles them in the PowerMTA log processor.
+2. **PowerMTA `f` records through the MTA event endpoint.** <Badge type="tip" text="New in v6.0.11" /> PowerMTA receives the FBL reports itself through its `<feedback-loop-processor>` and logs each one as an `f` record in the accounting file Octeth's PowerMTA delivery server setup panel prints. A forwarder posts it, with the deliveries and bounces, to `/system/mta_events/pmta`. Octeth matches the complaint through the original message's return path and suppresses the address for the account that sent it. See [PowerMTA Setup](./powermta#step-7-bounce-messages-and-complaint-reports).
+3. **PowerMTA `f` records through `process_pmta_log_file` (legacy).** A log shipper posts the `f` records of a separate accounting file to the `process_pmta_log_file` API command, which handles them in the PowerMTA log processor.
 
-The rest of this section covers the second path.
+Use one of the last two, never both: each applies what it receives, so a complaint posted both ways is counted twice. The rest of this section covers the legacy third path.
 
 #### Step 1: Configure PowerMTA FBL Accounting
 
@@ -401,7 +402,7 @@ Subscribers who have not opened or clicked your emails in several months are mor
 1. **Verify the FBL email address**: Confirm that the **FBL Incoming Email Address** in the **Complaints and inboxes** section of the staff [Email delivery](/v6.0.11/new-user-interface/staff-email-delivery) screen (**Delivery > Email delivery**) matches the address registered with ISP feedback loop programs.
 2. **Check POP3 FBL status** — If using POP3 polling, ensure **POP3 FBL Status** is set to **Enabled** and the POP3 server credentials are correct.
 3. **Test POP3 connectivity** — Verify that the Octeth server can reach the POP3 mail server on the configured port. Check for firewall rules that may be blocking the connection.
-4. **Check the webhook integration** — If using PowerMTA with Logstash, verify that Logstash is running and the FBL filter is active. Check the **Webhooks** tab in the Bounce Processing section for incoming events.
+4. **Check the PowerMTA integration**: if PowerMTA posts `f` records to the MTA event endpoint, check that its accounting file has the `f` record and that the forwarder gets HTTP 200, see [PowerMTA Setup](./powermta#troubleshooting). With the legacy shipper, check that the `process_pmta_log_file` response lists the record in `ProcessedCount`, not in `FailedEvents`.
 5. **Review system logs** — Check the Octeth system logs for FBL processing errors. Errors during processing are logged with details about what went wrong.
 
 ### Complaints Are Received But Subscribers Are Not Being Unsubscribed

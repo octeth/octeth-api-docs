@@ -380,13 +380,33 @@ KumoMTA's `bounce_classification` is `Uncategorized` unless KumoMTA has a bounce
 
 ### PowerMTA Integration
 
-[PowerMTA](https://www.sparkpost.com/powermta/) is a high-performance MTA commonly used for large-scale email delivery. The integration uses PowerMTA's accounting files and [Logstash](https://www.elastic.co/logstash) to forward bounce data to Octeth's webhook endpoint.
+[PowerMTA](https://www.sparkpost.com/powermta/) writes an accounting record for every delivery, deferral, bounce, remote bounce and feedback loop report. <Badge type="tip" text="New in v6.0.11" /> A forwarder on the PowerMTA server posts those records to Octeth's [MTA event endpoint](#mta-event-endpoint), signed with `X-Octeth-Signature`:
 
-::: tip New in v6.0.11
-Add PowerMTA as a delivery server with the MTA type **PowerMTA**. Its setup panel, on the Create page and the Edit page's Connection tab, gives the event URL (`/system/mta_events/pmta`, signed with the `X-Octeth-Signature` header), the `<acct-file>` directives that write every record Octeth reads (deliveries, deferrals, bounces, remote bounces and complaints), the `process-x-virtual-mta yes` and `process-x-job yes` source settings, and the commands that fetch the bounce and relay domain files.
+```
+POST https://{host}/system/mta_events/pmta
+```
 
-The Logstash pipeline below posts bounces only, to the legacy `?type=pmta` webhook URL, and keeps working for existing installs. Run one forwarder: running Logstash and the event forwarder together counts every bounce twice.
-:::
+| PowerMTA record | What it means | Octeth event |
+|---|---|---|
+| `d` | The receiving server accepted the message. | Delivered |
+| `t` | A temporary failure. PowerMTA retries. | Deferred |
+| `b` | The message bounced: the receiving server refused it, or PowerMTA gave up. | Bounced |
+| `rb` | A bounce message that arrived after the receiving server had accepted the message. PowerMTA writes it only when it has a `<bounce-processor>`. | Bounced |
+| `f` | A feedback loop (complaint) report. PowerMTA writes it only when it has a `<feedback-loop-processor>`. | Complained |
+
+Octeth also reads `tq` records as deferrals, but they name no recipient, so the accounting block Octeth prints does not write them. Other record types are ignored.
+
+#### Setting up PowerMTA
+
+[PowerMTA Setup](./powermta) takes you through the whole setup: the SMTP user and source with `process-x-virtual-mta yes` and `process-x-job yes`, virtual MTAs and pools, DKIM signing, the accounting file, what the forwarder must do, the bounce and relay domain files, the PowerMTA delivery server in Octeth and the management API that shows PowerMTA's queue to staff. A PowerMTA delivery server's setup panel, on the Create page and the Edit page's Connection tab, shows the event URL, the accounting directives and the commands that fetch the bounce and relay domain files.
+
+Octeth does not yet bundle a forwarder for the event URL. Any log shipper that reads the accounting file and posts each record as a JSON object keyed by the accounting field names, with the signature header, works.
+
+#### Legacy: the Logstash pipeline
+
+Installs set up before v6.0.11 may run the Logstash pipeline below, which posts PowerMTA bounces to `/system/bounce_webhook?type=pmta`, and a shipper that posts `f` records to the `process_pmta_log_file` API command (see [Complaint Processing](./complaint-processing#powermta-integration)). Both keep working. The Logstash pipeline records bounces only: no deliveries, deferrals or complaints.
+
+Run one forwarder per PowerMTA server. Each route applies what it receives, so running Logstash or the `process_pmta_log_file` shipper next to the event forwarder counts every bounce or complaint twice. Stop them when the forwarder starts.
 
 #### Step 1: Configure PowerMTA Accounting Files
 
@@ -525,7 +545,7 @@ Logstash will begin monitoring the PowerMTA accounting files and forwarding boun
 
 #### How the PowerMTA Data Flow Works
 
-The complete data flow for PowerMTA integration:
+The data flow of the legacy Logstash pipeline:
 
 1. **Email is sent** — PowerMTA delivers the email to the recipient's mail server.
 2. **Bounce occurs** — The recipient server rejects the email (sync bounce) or sends a DSN email later (async bounce).
