@@ -44,6 +44,10 @@ Unsubscribe and suppression links (`/u/`, `u.php`, `/s/`) and the `List-Unsubscr
 
 The `powermta-relay-domains` output of [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) now prints one `relay-domain <domain>` line per return-path (bounce) domain of an enabled sender domain, for example `relay-domain mail.example.com`, the same domains `powermta-bounce-domains` lists. Before v6.0.11 it printed `relay-domain [*.]<sender domain>` for each sender domain. A PowerMTA configuration that includes this output accepts asynchronous bounces for the return-path domains, and no longer accepts mail for the sender domains or their other subdomains through it (octeth/oempro#4651).
 
+### Email gateway `Headers` no longer sets From, Sender, DKIM-Signature or other reserved headers
+
+[`emailgateway.sendemail`](/v6.0.11/api-reference/emailgateway#send-email-via-api) now drops these entries of `Headers` and still sends the message: `From`, `Sender`, `To`, `Cc`, `Bcc`, `Reply-To`, `Subject`, `Date`, `Message-ID`, `MIME-Version`, `Return-Path`, `Received`, `Delivered-To`, `DKIM-Signature`, `DomainKey-Signature`, `Authentication-Results`, every `Content-` header and every `ARC-` header, in any letter case. It also drops a header whose name contains a colon, a space or a control character, and one whose value contains a line break or is not a single text value. Octeth logs a warning with the dropped names. Use the `From`, `ReplyTo`, `To`, `CC`, `BCC` and `Subject` parameters for those fields. The SMTP relay applies the same list, so a relayed message's top-level `Content-` headers other than the MIME structure (such as `Content-Language`) are no longer carried over, and the delivery worker drops these headers from mail queued before the upgrade. Before v6.0.11 every `Headers` entry went out as sent, so a `Sender` header could make the MTA sign the message as another domain (octeth/oempro#4661).
+
 ## Tier 2: shape and value changes
 
 ### A failed opt-in confirmation email no longer fails the subscription
@@ -97,6 +101,7 @@ Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-doma
 - If a downstream system reads an `X-Campaign`, `X-Tenant` or `X-KumoRef` header your senders set, it no longer receives it.
 - If you run a custom unsubscribe form that posts to `unsubscribe.php`, make it send `FormValue_EmailAddress` and `FormValue_ListID`: a subscriber ID alone is refused.
 - If you load `sender.domains` output into an MTA to set up a domain before it is approved, expect the domain to appear only once it is enabled.
+- If you pass `From`, `Sender`, `Reply-To` or another reserved header in the email gateway `Headers` object, move it to the dedicated parameter. Search the Octeth log for "emailgateway.sendemail dropped caller-supplied headers" after upgrading.
 - If your PowerMTA configuration includes the `powermta-relay-domains` output of `sender.domains`, regenerate it after upgrading. It now lists return-path domains only.
 - If an MTA rule, log parser or mailbox filter matches the campaign return path with a pattern of digits only, allow letters and the `b2-` marker, see [bounce processing](/v6.0.11/using-octeth/email-deliverability/bounce-processing#mta-event-endpoint).
 
