@@ -2201,7 +2201,7 @@ Returns every enabled sender domain on the install, either as a JSON list or as 
 |-----------|--------|----------|-------------|
 | Command   | String | No       | API command: `sender.domains` (only required for legacy endpoint) |
 | AdminAPIKey | String | No     | Admin API key for authentication (only required for legacy endpoint) |
-| DomainsResponseFormat | String | No | `json` (default), `powermta-bounce-domains`, `powermta-relay-domains`, `kumomta-dkim`, `kumomta-listener-domains` or `greenarrow-domains`. See the format table below. |
+| DomainsResponseFormat | String | No | `json` (default), `powermta-bounce-domains`, `powermta-relay-domains`, `kumomta-dkim`, `kumomta-listener-domains`, `greenarrow-domains` or `ses-identities` <Badge type="tip" text="New in v6.0.11" />. See the format table below. |
 | DKIMKeyPath | String | No | `kumomta-dkim` and `greenarrow-domains` only. The private key path written into each DKIM entry. Defaults to one shared key: `/opt/kumomta/etc/dkim/octeth.key` for KumoMTA, `/var/hvmail/control/dkim/octeth.pem` for GreenArrow. May contain the placeholders `{domain}` and `{selector}` for one key per domain, for example `/opt/kumomta/etc/dkim/{domain}/{selector}.key`. Must be an absolute path of letters, digits, `.`, `_`, `-` and `/`, without `..`. |
 
 **Formats:**
@@ -2214,6 +2214,7 @@ Returns every enabled sender domain on the install, either as a JSON list or as 
 | `kumomta-dkim` | TOML | A data file for KumoMTA's `dkim_sign` policy helper: one `[domain."<domain>"]` block per sender domain with the selector and key path |
 | `kumomta-listener-domains` | TOML | A data file for KumoMTA's `listener_domains` policy helper, for the listener that receives out-of-band bounces and complaints: each bounce domain with `log_oob` and `log_arf`, so those bounces and complaints are logged. It grants no relaying |
 | `greenarrow-domains` | greenarrow.conf fragment | A `dkim_domain` block per sender domain and an `incoming_email_domain` block per bounce domain (bounce mailbox `return`, complaint mailbox `fbl`) |
+| `ses-identities` | JSON | The built-in Amazon SES sender identities: one row per sender domain that is not deleted and has been placed in an Amazon SES region, pending domains included. See [Amazon SES identities](#amazon-ses-identities) |
 
 The DKIM formats sign with the sender domain itself, the domain in the From header, which is what KumoMTA's `dkim_sign` helper and GreenArrow do by default. The selector is the `DNS_DKIM_KEY` setting (default `key1`). Publish the public key at `<selector>._domainkey.<sender domain>` for each domain, for example as a CNAME to one shared key record. The private key never leaves the MTA host: the output names its path only.
 
@@ -2329,6 +2330,38 @@ Run a cron job on the MTA host that fetches the file, checks it, and reloads onl
 For GreenArrow, write `greenarrow-domains` to `/var/hvmail/control/octeth-domains.conf` the same way, include it once from `greenarrow.conf`, and finish with `greenarrow config validate && greenarrow config reload`. Keep the Admin API key in a file readable only by root rather than in the crontab line on a shared host.
 
 The `oempro:generate-dns-records` command prints the same KumoMTA or GreenArrow configuration for new domains with `--mta=kumomta` or `--mta=greenarrow` (default `powermta`), and `--dkim-key-path` sets the key path. Each run generates a new key pair, so without `--dkim-key-path` the key file name carries the run's timestamp (for example `/opt/kumomta/etc/dkim/octeth_1796703012.key`) and never overwrites the key of domains set up earlier.
+
+### Amazon SES identities <Badge type="tip" text="New in v6.0.11" /> {#amazon-ses-identities}
+
+`ses-identities` returns JSON, unlike the MTA config formats, and includes pending domains. An administrator limited to some user groups sees only the domains of accounts in those groups.
+
+```json
+{
+  "Success": true,
+  "Identities": [
+    {
+      "DomainID": 50,
+      "UserID": 7,
+      "SenderDomain": "acme.test",
+      "Status": "Approval Pending",
+      "Region": "us-west-2",
+      "Identity": "acme.test",
+      "MailFromDomain": "sl.acme.test",
+      "IdentityState": "Verified",
+      "IdentityCheckedAt": "2026-12-08 10:15:00"
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `DomainID`, `UserID`, `SenderDomain`, `Status` | The sender domain and its Octeth status |
+| `Region` | The Amazon SES region the identity lives in: the domain's assigned region, else the default region |
+| `Identity` | The SES identity name, the domain itself |
+| `MailFromDomain` | The custom MAIL FROM domain set on the identity |
+| `IdentityState` | What the last verification saw: `Verified`, `Pending`, `Failed` (DKIM or MAIL FROM verification failed), `Missing` (no identity in the region), `Skipped` (a whitelisted account or a group that skips Amazon SES identity management), or `null` when no check has run yet |
+| `IdentityCheckedAt` | When that check ran, in server time, or `null` |
 
 ## Check Inbound Relay Domain Authorization
 

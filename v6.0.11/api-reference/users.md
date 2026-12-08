@@ -523,6 +523,7 @@ To compute a hash, take the SHA-256 of the `SessionID` string exactly as `user.l
 | EmailAddress | String | Conditional | Email address (required if UserID not provided) |
 | LimitAvailability | Boolean | No | Set to `1` to add `LimitUtilizationAvailable` to the response: `false` when the limit utilization could not be calculated (the error is logged). `LimitUtilization` is `null` both then and when the user has no limits, so read this field to tell the two apart. Without the parameter the response is unchanged. Added in v6.0.2 |
 | IncludeForcedFrom | Boolean | No | Set to `1` to add `GroupInformation.ForcedFromEnabled` to the response: one boolean per email type (`Campaign`, `AutoResponder`, `Transactional`) that is `true` when the user group's delivery server for that type forces the From address. Such an email is sent with the forced address even when the email and its list have none. The address itself is never returned. Without the parameter the response is unchanged. Added in v6.0.5 |
+| IncludeSES | Boolean | No | <Badge type="tip" text="New in v6.0.11" /> Set to `1` to add `UserInformation.SESIdentityStatusCheckWhitelisted`: `true` when the account is on the Amazon SES sender identity status check whitelist, `false` when it is not, and `null` while the built-in Amazon SES account is not configured. Without it the response is unchanged |
 
 ::: code-group
 
@@ -660,6 +661,7 @@ curl -X POST https://example.com/api.php \
 | Enable2FA | String | No | Set to 'true' to enable 2FA. Takes effect only while 2FA is off and with a valid `2FACode`. **Changed in v6.0.1:** on success the response carries `MFA_RecoveryCode`, the only time the API returns it |
 | 2FACode | String | Conditional | Current code from the authenticator app enrolled with the `MFA_SecretKey` that `user.current` returns (required when enabling 2FA) |
 | Cancel2FA | String | No | Set to 'true' to disable 2FA. Clears the stored secret and recovery code, so enabling 2FA again issues a new pair. <Badge type="warning" text="Changed in v6.0.10" /> A caller authenticated as the user must also send `CurrentPassword`: without it the call answers `ErrorCode 9`, and with a wrong one `ErrorCode 10`, and nothing is changed. An admin-authenticated caller is not asked for it. [`user.2fa.disable`](#disable-two-factor-authentication) does the same as a dedicated command |
+| SESIdentityStatusCheckWhitelisted | Boolean | No | <Badge type="tip" text="New in v6.0.11" /> Admin only, ignored and logged when a user credential sends it. `true` or `false` adds the account to, or removes it from, the Amazon SES sender identity status check whitelist. A whitelisted account's sender domains pass the Amazon SES side of verification without an AWS call, and the hourly identity status job never deletes their identities. DNS checks still apply. The list is stored in the Amazon SES settings, where [`admin.ses.settings.get`](./admin#get-the-amazon-ses-settings) returns it as `SenderIdentityStatusCheckWhitelistedUserIDs`. Omit it to leave the list unchanged |
 
 ::: code-group
 
