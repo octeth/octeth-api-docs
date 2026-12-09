@@ -867,7 +867,7 @@ curl -X POST https://example.com/api.php \
 - Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
 :::
 
-Aggregated counters for one autoresponder over a rolling time window (default 30 days, max 365). Sourced from `oempro_transactional_email_queue` so the numbers match the bundled CodeIgniter activity report. Use this instead of the lifetime counters on `AutoResponder.Get` when you want a true windowed view (e.g., a "Sent (30d)" column).
+Aggregated counters for one autoresponder over a time window: a rolling window ending today (default 30 days, max 365), or a fixed date range with `FromDate` and `ToDate`. Sourced from `oempro_transactional_email_queue` so the numbers match the bundled CodeIgniter activity report. Use this instead of the lifetime counters on `AutoResponder.Get` when you want a true windowed view (e.g., a "Sent (30d)" column).
 
 **Request Body Parameters:**
 
@@ -878,6 +878,9 @@ Aggregated counters for one autoresponder over a rolling time window (default 30
 | APIKey           | String  | No       | API key for authentication                                                                       |
 | AutoResponderID  | Integer | Yes      | Autoresponder ID                                                                                 |
 | WindowDays       | Integer | No       | Window size in days. Default: 30, max: 365                                                       |
+| FromDate         | String  | No       | First day of a fixed range, `YYYY-MM-DD`. Requires `ToDate`. When set, `WindowDays` is ignored  |
+| ToDate           | String  | No       | Last day of a fixed range, `YYYY-MM-DD`, inclusive. Requires `FromDate`. At most 366 days        |
+| Breakdown        | String  | No       | `domain` adds a `Domains` array with the counters per recipient domain                           |
 
 ::: code-group
 
@@ -899,6 +902,19 @@ curl -X POST https://example.com/api.php \
     "SessionID": "your-session-id",
     "AutoResponderID": 789,
     "WindowDays": 90
+  }'
+```
+
+```bash [Example Request - Date Range by Domain]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "autoresponder.stats.window.get",
+    "SessionID": "your-session-id",
+    "AutoResponderID": 789,
+    "FromDate": "2026-11-01",
+    "ToDate": "2026-11-30",
+    "Breakdown": "domain"
   }'
 ```
 
@@ -929,6 +945,45 @@ curl -X POST https://example.com/api.php \
 }
 ```
 
+```json [Success Response - Domain Breakdown]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Window": {
+    "Days": 30,
+    "From": "2026-11-01",
+    "To": "2026-11-30"
+  },
+  "Counters": {
+    "TotalSent": 2140,
+    "TotalDelivered": 2100,
+    "TotalFailed": 12,
+    "TotalOpens": 1302,
+    "UniqueOpens": 930,
+    "TotalClicks": 351,
+    "UniqueClicks": 288,
+    "TotalUnsubscriptions": 9,
+    "TotalHardBounces": 4,
+    "TotalSoftBounces": 21
+  },
+  "LastSentAt": "2026-12-09 09:12:14",
+  "NextScheduledAt": "2026-12-09 13:30:00",
+  "Domains": [
+    {
+      "Domain": "gmail.com",
+      "TotalSent": 1120,
+      "TotalOpens": 702,
+      "UniqueOpens": 505,
+      "TotalClicks": 190,
+      "UniqueClicks": 158,
+      "TotalUnsubscriptions": 4,
+      "TotalBounced": 9
+    }
+  ]
+}
+```
+
 ```json [Error Response]
 {
   "Success": false,
@@ -941,8 +996,17 @@ curl -X POST https://example.com/api.php \
 0: Success
 1: Missing required parameter autoresponderid
 2: Invalid auto responder id (not found or access denied)
+3: Invalid date range (FromDate or ToDate missing, not a real YYYY-MM-DD date, ToDate before FromDate, or more than 366 days)
 ```
 
+:::
+
+::: info Fixed ranges and the domain breakdown
+- With `FromDate` and `ToDate`, `Window.Days` is the number of days in the range, both ends included.
+- `Domains` lists at most 50 domains, the ones with the most sends first. Each counts sent and delivered messages only, and `TotalBounced` comes from the queue's bounce flag, so it is not split into hard and soft.
+- `Domains` is `null` when the breakdown could not be read, so an empty list always means no sends.
+- `LastSentAt` and `NextScheduledAt` ignore the window.
+- Without these parameters the response is unchanged.
 :::
 
 ## Copy Autoresponders
