@@ -4,7 +4,7 @@ layout: doc
 
 # Connect Claude or ChatGPT to Octeth
 
-You can connect an AI assistant such as Claude or ChatGPT to your Octeth account and ask it questions about your email marketing in plain language. For example: "Which of last month's campaigns had the best click rate?" or "How many subscribers are in my VIP segment?" The assistant looks up the answer in your account and replies in the chat.
+You can connect an AI assistant such as Claude, ChatGPT or Kimi to your Octeth account and ask it questions about your email marketing in plain language. For example: "Which of last month's campaigns had the best click rate?" or "How many subscribers are in my VIP segment?" The assistant looks up the answer in your account and replies in the chat.
 
 The connection uses one web address, the **connector URL**, and your normal Octeth sign-in. You do not need to install anything on your computer or copy an API key by hand.
 
@@ -204,9 +204,24 @@ In a new chat, turn on the Octeth connector from the tools menu and ask your que
 The names of menus in Claude and ChatGPT change from time to time. If a step does not match what you see, look for "connectors", "apps" or "custom connector" in the assistant's settings.
 :::
 
+## Connect Kimi
+
+Kimi connects to MCP servers through plugins. You create a personal plugin for Octeth with Plugin Builder in the Kimi Work desktop app.
+
+1. Install the latest [Kimi Work](https://www.kimi.com/products/kimi-work) desktop app and sign in.
+2. In a conversation, type `/plugin-builder` and ask it to create an Octeth plugin, for example: "Create a plugin named Octeth that connects to the MCP server at https://octeth.example.com/mcp". Use your own connector URL.
+3. When Plugin Builder finishes, open **Plugins**, then **Personal**, and click **+** on the Octeth plugin to install it.
+4. Kimi opens your Octeth sign-in page. Sign in and click **Allow** on the consent screen.
+
+In a conversation, type `/` or click **+**, then **Plugins**, and select Octeth. You can also ask a question and let Kimi pick the plugin.
+
+For Kimi Code in the terminal or in VS Code, see [Kimi Code](#kimi-code).
+
+Tested by Octeth on 2026-12-09.
+
 ## Connect Claude Code, Codex and other coding agents
 
-Coding agents that run in a terminal connect to the same URL and sign in the same way. Run these commands on your own computer. `<your app domain>` is the domain of your Octeth, for example `mailer.example.com`.
+Coding agents connect to the same URL and sign in the same way. Run these commands on your own computer. `<your app domain>` is the domain of your Octeth, for example `mailer.example.com`.
 
 ### Claude Code
 
@@ -241,6 +256,55 @@ Add the server to `~/.gemini/settings.json`:
 
 Start Gemini CLI and run `/mcp auth octeth` to sign in. If the sign-in does not complete, connect with an agent key as described below.
 
+### Google Antigravity
+
+The Antigravity App, Antigravity CLI and Antigravity IDE read the same file, `~/.gemini/config/mcp_config.json`. Add the server from a terminal:
+
+```bash
+agy mcp add octeth https://<your app domain>/mcp
+```
+
+Or add it to `~/.gemini/config/mcp_config.json` yourself. In the Antigravity IDE, open **…** at the top of the agent panel, then **MCP Servers**, **Manage MCP Servers** and **View raw config**.
+
+```json
+{
+  "mcpServers": {
+    "octeth": {
+      "serverUrl": "https://<your app domain>/mcp"
+    }
+  }
+}
+```
+
+To sign in:
+
+- **Antigravity App**: click **Customizations**, then **Installed**. Under **MCP Servers**, click **Authenticate** next to octeth.
+- **Antigravity CLI**: type `/mcp`, select octeth, which shows `[Auth Needed]`, press `Enter` and choose **Authenticate**.
+
+Your browser opens the Octeth sign-in page. Sign in and click **Allow**. Antigravity then shows an authorization code. Copy it and paste it into Antigravity.
+
+Tested by Octeth on 2026-12-09.
+
+### Kimi Code
+
+Kimi Code CLI reads MCP servers from `~/.kimi-code/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "octeth": {
+      "url": "https://<your app domain>/mcp"
+    }
+  }
+}
+```
+
+Start Kimi Code and run `/mcp-config login octeth`. Your browser opens the Octeth sign-in page. Sign in and click **Allow**. You can also run `/mcp-config` and add the server interactively.
+
+In Kimi Code for VS Code, open the gear menu, then **MCP Servers**. Add an `http` server with your connector URL and click the authorize button.
+
+Tested by Octeth on 2026-12-09.
+
 ### Other agents
 
 Any agent that supports remote MCP servers over HTTP with OAuth works the same way: give it the connector URL and sign in when it opens your browser.
@@ -258,6 +322,8 @@ With the key in `OCTETH_AGENT_KEY`:
 - **Claude Code**: add the server to the project's `.mcp.json` with the header `"Authorization": "Bearer ${OCTETH_AGENT_KEY}"`.
 - **Codex**: `codex mcp add octeth --url https://<your app domain>/mcp --bearer-token-env-var OCTETH_AGENT_KEY`
 - **Gemini CLI**: add `"headers": { "Authorization": "Bearer $OCTETH_AGENT_KEY" }` next to `httpUrl`.
+- **Google Antigravity**: `agy mcp add -H "Authorization: Bearer $OCTETH_AGENT_KEY" octeth https://<your app domain>/mcp`. The command writes the key itself into `~/.gemini/config/mcp_config.json`.
+- **Kimi Code**: add `"bearerTokenEnvVar": "OCTETH_AGENT_KEY"` next to `url` in `~/.kimi-code/mcp.json`.
 
 An agent key has the same permissions, limits and confirmation step as a connection made through the sign-in, and it appears on the same page, where you can revoke it.
 
