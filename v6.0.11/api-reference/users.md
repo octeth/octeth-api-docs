@@ -643,6 +643,10 @@ curl -X POST https://example.com/api.php \
 | Phone | String | No | Phone number |
 | PhoneVerified | Boolean | No | Phone verification status |
 | Fax | String | No | Fax number |
+| DefaultSenderName | String | No | <Badge type="tip" text="New in v6.0.11" /> Default From name, stored in the account's `Options.DefaultSenderInfo`. New lists in the user interface start with it. Omit to keep the stored value, send an empty string to clear it. Requires the user group's **Enable sender information** option, otherwise `ErrorCode 13`, see [Default sender information](#default-sender-information) |
+| DefaultSenderEmailAddress | String | No | <Badge type="tip" text="New in v6.0.11" /> Default From email address. Must be a valid address or empty, otherwise `ErrorCode 14`. Same rules as `DefaultSenderName` |
+| DefaultSenderCompany | String | No | <Badge type="tip" text="New in v6.0.11" /> Default sender company. Same rules as `DefaultSenderName` |
+| DefaultSenderAddress | String | No | <Badge type="tip" text="New in v6.0.11" /> Default sender postal address. Same rules as `DefaultSenderName` |
 | ClearEmptyFields | Boolean | No | Set to `true` to let an empty value clear a field. With it, `CompanyName`, `FirstName`, `LastName`, `Website`, `Street`, `Street2`, `City`, `State`, `Zip`, `Country`, `Phone`, `Fax` and `VAT` given as an empty string are stored empty. A parameter that is left out is never changed. Without `ClearEmptyFields` an empty value for these fields is ignored, as before. Added in v6.0.2 |
 | TimeZone | String | No | Timezone. An HTML-encoded `&amp;` is stored as `&`, so `(GMT-05:00) Eastern Time (US &amp; Canada)` is stored as `(GMT-05:00) Eastern Time (US & Canada)`. Changed in v6.0.2 |
 | Language | String | No | Language code |
@@ -713,6 +717,8 @@ curl -X POST https://example.com/api.php \
 10: CurrentPassword is incorrect (v6.0.0)
 11: Password must be a string (v6.0.0)
 12: The account could not be updated, no change was saved (v6.0.4)
+13: Default sender information is not enabled for this account's user group (v6.0.11)
+14: DefaultSenderEmailAddress is not a valid email address (v6.0.11)
 429: Too many wrong CurrentPassword values or failed sign-ins for this username, try again later (v6.0.11)
 ```
 
@@ -740,6 +746,16 @@ A caller authenticated as the user (a user API key or a `SessionID`) must send `
 - A supplied `CurrentPassword` is always verified. A wrong one answers `ErrorCode 10` and counts as a failed sign-in for the account's username. After repeated failures the call answers `ErrorCode 429` until the lock expires, also when the setting is off. The lock is shared with `user.login`.
 - After a successful email change, the previous address receives a notice with the new address in masked form (`j***@example.com`), the time in UTC and the IP address of the request. A notice that cannot be sent is logged and does not fail the call.
 - An admin-authenticated caller is not asked for the password. The previous address still receives the notice.
+
+### Default sender information
+
+<Badge type="tip" text="New in v6.0.11" />
+
+The four `DefaultSender*` parameters write the account's default sender, which `user.get` returns as `Options.DefaultSenderInfo` (`SenderName`, `SenderEmailAddress`, `SenderCompany`, `SenderAddress`). Each supplied parameter replaces its key, an empty value clears it, and the keys that are left out keep their stored value. They are accepted only when the account's user group has **Enable sender information** turned on, for admin and user credentials alike: otherwise the call answers `ErrorCode 13` and nothing is saved. A supplied `DefaultSenderEmailAddress` that is not a valid address answers `ErrorCode 14`. A call without any of them is unchanged.
+
+```json
+{"Command": "user.update", "UserID": 123, "DefaultSenderName": "Meridian Coffee Roasters", "DefaultSenderEmailAddress": "hello@example.com"}
+```
 
 ### Per-channel delivery server override
 
