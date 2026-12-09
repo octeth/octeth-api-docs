@@ -6,7 +6,7 @@ layout: doc
 
 User-area email header/footer management endpoints for reading and updating the per-user content blocks injected into outgoing campaign emails.
 
-This is a singleton resource — there is exactly one record per user. The four optional content blocks (`PlainEmailHeader`, `PlainEmailFooter`, `HTMLEmailHeader`, `HTMLEmailFooter`) are stored in the `oempro_users.Options` JSON column under the `EmailContent` key. The same data is editable in the UI at `/app/user/emailheaderfooter/`.
+This is a singleton resource: there is exactly one record per user. The four optional content blocks (`PlainEmailHeader`, `PlainEmailFooter`, `HTMLEmailHeader`, `HTMLEmailFooter`) are stored in the `oempro_users.Options` JSON column under the `EmailContent` key. The same data is editable on the new interface's **Header & footer** screen.
 
 ## Get User Email Content
 

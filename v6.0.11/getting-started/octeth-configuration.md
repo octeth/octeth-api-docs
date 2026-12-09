@@ -1227,8 +1227,8 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     routes `/user/`, `/ui/` and `/livewire-` to the interface on every install, and the container
     always serves it. Octeth no longer reads the key, and an upgrade deletes a leftover
     `UI_ENABLED` line from `.oempro_env`, whatever its value, with a one-line notice. The legacy
-    areas stay reachable at `/app/user/` and `/app/admin/`. The two use **separate logins**: there
-    is no single sign-on between them yet. The interface's calls to the admin API are exempt from
+    admin area stays reachable at `/app/admin/`, and the legacy user area at `/app/user/`
+    redirects to the interface. The legacy admin and the interface use **separate logins**. The interface's calls to the admin API are exempt from
     the admin API IP allow-list by the address of its own container (issue #2913).
 
     **User and user group management live in the interface.** The legacy admin Users section

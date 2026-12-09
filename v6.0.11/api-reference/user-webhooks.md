@@ -6,7 +6,7 @@ layout: doc
 
 User-area webhook management endpoints for creating, listing, retrieving, updating, deleting, and inspecting the activity of inbound subscription/unsubscription webhooks owned by the authenticated user.
 
-These webhooks are the user-owned, list-bound webhooks visible at `/app/user/webhooks/`. They are distinct from the email-gateway webhooks managed under the `emailgateway.*webhook*` endpoints. Each webhook is bound to a single subscriber list and is triggered (externally) via its auto-generated `HashedID` to add or remove a subscriber on either a `Subscription` or `Unsubscription` event.
+These webhooks are the user-owned, list-bound webhooks managed on the new interface's **API & webhooks** screen. They are distinct from the email-gateway webhooks managed under the `emailgateway.*webhook*` endpoints. Each webhook is bound to a single subscriber list and is triggered (externally) via its auto-generated `HashedID` to add or remove a subscriber on either a `Subscription` or `Unsubscription` event.
 
 ## List User Webhooks
 

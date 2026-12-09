@@ -532,7 +532,7 @@ It deletes the line, and step 7 then recreates every container, `oempro_ui` and 
 
 **If your installation had `UI_ENABLED=false`:**
 
-- After the upgrade, `/user/`, `/ui/` and `/livewire-` are served by the new interface and are reachable from the internet, like every other path on your app domain. The classic areas stay at `/app/user/` and `/app/admin/`.
+- After the upgrade, `/user/`, `/ui/` and `/livewire-` are served by the new interface and are reachable from the internet, like every other path on your app domain. The legacy admin area stays at `/app/admin/`. Every legacy user area page at `/app/user/` redirects to the new interface (v6.0.10), and its files are removed in v6.0.11.
 - The AI assistant connector at `/mcp`, `/oauth/` and `/.well-known/oauth-` is on too. To keep it off, add `MCP_ENABLED=false` to `.oempro_env` before upgrading. The reverse proxy then answers 404 for those three paths. See [the configuration page](/v6.0.11/getting-started/octeth-configuration).
 - The interface now runs fully booted (PHP 8.4, Apache, Laravel and its scheduler), so it uses more memory than the idle container did. Check the server against [Server Requirements](/v6.0.11/getting-started/server-requirements) before upgrading.
 
