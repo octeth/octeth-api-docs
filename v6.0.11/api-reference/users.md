@@ -1104,6 +1104,191 @@ The response is the merge of two payloads: a stat-strip header (the overall fiel
 
 **Migration note (v5.9.x):** `TotalActiveSubscribers` previously summed across **all** lists (including archived) using a slightly stricter criterion (`BounceType = 'Not Bounced'`, excluding soft bounces). Both changes were intentional: the new value (a) excludes archived lists, matching the lists.get browse display, and (b) uses `BounceType != 'Hard'` to align with `Subscribers::GetActiveTotal`. For a user with no archived lists and a clean deliverability footprint the difference is negligible. For users with many archived lists or noticeable soft-bounce volume the value will shift; treat the new figure as the canonical "subscribers I currently market to."
 
+## Get Account Report
+
+<Badge type="info" text="POST" /> `/api.php`
+
+The account report for one period: subscribers, campaigns, journeys and transactional email, each compared with the previous period of the same length, subscriber growth per list, the five campaigns and the five journeys with the highest open rate, and the daily emails sent, opens and clicks. With `Format=csv` it answers the same report as a CSV file instead.
+
+The period is a preset or a date range. Both are calendar days in the account's time zone (the user's `TimeZone`): the figures count what happened between the first second of the first day and the last second of the last day in that zone. An account time zone Octeth does not recognise is read as UTC.
+
+::: tip API Usage Notes
+- Authentication required: User API Key or session
+- Required permission: `Campaigns.Get`
+- Team members need a role with `Account.Read`
+- Rate limit: 30 requests per 60 seconds
+- Added in v6.0.11
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description |
+|-----------|--------|----------|-------------|
+| Command   | String | Yes      | API command: `user.accountreport.get` |
+| SessionID | String | No       | Session ID obtained from login |
+| APIKey    | String | No       | API key for authentication |
+| Preset    | String | No       | `last7days`, `last30days`, `last90days`, `thismonth`, `lastmonth` or `last365days`. Ignored when `FromDate` or `ToDate` is set. Default `last30days` |
+| FromDate  | String | No       | First day of the period, `YYYY-MM-DD`. Requires `ToDate` |
+| ToDate    | String | No       | Last day of the period, `YYYY-MM-DD`, inclusive. Requires `FromDate`. At most 366 days from `FromDate`, and not before it |
+| Format    | String | No       | `csv` answers `Filename` and `CSV` instead of the report |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -d 'Command=user.accountreport.get' \
+  -d 'SessionID=your-session-id' \
+  -d 'FromDate=2026-11-01' \
+  -d 'ToDate=2026-11-30'
+```
+
+```bash [Example Request - CSV]
+curl -X POST https://example.com/api.php \
+  -d 'Command=user.accountreport.get' \
+  -d 'SessionID=your-session-id' \
+  -d 'Preset=lastmonth' \
+  -d 'Format=csv'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Period": "custom",
+  "TimeZone": "America/New_York",
+  "StartDate": "2026-11-01",
+  "EndDate": "2026-11-30",
+  "PreviousStartDate": "2026-10-02",
+  "PreviousEndDate": "2026-10-31",
+  "ListCount": 2,
+  "Subscribers": {
+    "NewSubscribers": 1240,
+    "Unsubscribes": 31,
+    "TotalSubscribersAtEnd": 48210
+  },
+  "Campaigns": {
+    "CampaignsSent": 4,
+    "TotalSent": 52000,
+    "TotalDelivered": 51200,
+    "UniqueOpens": 19660,
+    "UniqueClicks": 3174,
+    "Unsubscribes": 102,
+    "HardBounces": 310,
+    "SoftBounces": 160,
+    "Complaints": 5,
+    "AverageOpenRate": 38.4,
+    "AverageClickRate": 6.2,
+    "CTOR": 16.14,
+    "UnsubscribeRate": 0.2,
+    "HardBounceRate": 0.6,
+    "SoftBounceRate": 0.31,
+    "BounceRate": 0.9,
+    "ComplaintRate": 0.01,
+    "RateBase": "delivered"
+  },
+  "Journeys": {
+    "JourneysSent": 2,
+    "TotalSent": 9100,
+    "TotalDelivered": 9000,
+    "UniqueOpens": 4311,
+    "UniqueClicks": 792,
+    "Unsubscribes": 13,
+    "Bounces": 55,
+    "Complaints": 1,
+    "AverageOpenRate": 47.9,
+    "AverageClickRate": 8.8,
+    "CTOR": 18.37,
+    "UnsubscribeRate": 0.14,
+    "BounceRate": 0.6,
+    "ComplaintRate": 0.01,
+    "RateBase": "delivered"
+  },
+  "Transactional": {
+    "TotalSent": 20500,
+    "TotalDelivered": 20400,
+    "UniqueOpens": 12505,
+    "UniqueClicks": 2530,
+    "Unsubscribes": 6,
+    "Bounces": 82,
+    "Complaints": 0,
+    "AverageOpenRate": 61.3,
+    "AverageClickRate": 12.4,
+    "CTOR": 20.23,
+    "UnsubscribeRate": 0.03,
+    "BounceRate": 0.4,
+    "ComplaintRate": 0,
+    "RateBase": "delivered"
+  },
+  "Comparison": {
+    "Subscribers": {
+      "NewSubscribers": {"current": 1240, "previous": 1000, "delta": 24, "direction": "up", "mode": "percent"}
+    },
+    "Campaigns": {
+      "AverageOpenRate": {"current": 38.4, "previous": 36.4, "delta": 2, "direction": "up", "mode": "point"}
+    }
+  },
+  "PerList": [
+    {"ListID": 42, "Name": "Coffee club", "NewSubscribers": 900, "TotalSubscribersAtEnd": 30110}
+  ],
+  "TopCampaigns": [
+    {"CampaignID": 701, "CampaignName": "Holiday gift bundles", "TotalSent": 21000, "TotalDelivered": 20700, "UniqueOpens": 9129, "UniqueClicks": 1656, "OpenRate": 44.1, "ClickRate": 8, "CTOR": 18.14, "RateBase": "delivered"}
+  ],
+  "TopJourneys": [
+    {"JourneyID": 9301, "JourneyName": "Welcome series", "TotalSent": 5000, "TotalDelivered": 4950, "UniqueOpens": 2589, "UniqueClicks": 505, "OpenRate": 52.3, "ClickRate": 10.2, "CTOR": 19.51, "RateBase": "delivered"}
+  ],
+  "DailySeries": [
+    {"Date": "2026-11-01", "Opens": 400, "Clicks": 60, "Sends": 2900}
+  ]
+}
+```
+
+```json [CSV Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Filename": "account_report_20261101_20261130.csv",
+  "CSV": "\"Account Report\"\n\"Date range\",\"November 1st, 2026 to November 30th, 2026\"\n..."
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": [2],
+  "ErrorText": ["The date range is longer than 366 days"]
+}
+```
+
+```txt [Error Codes]
+1: Invalid preset
+2: Invalid date range (a missing end, a date that does not exist, a year before 1970 or after 2100, an end before the start, or more than 366 days)
+3: The report could not be generated
+```
+
+:::
+
+**Response fields**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `Period` | String | The preset used, or `custom` for a date range |
+| `TimeZone` | String | The IANA time zone the days were read in |
+| `StartDate`, `EndDate` | String | The period, `YYYY-MM-DD` |
+| `PreviousStartDate`, `PreviousEndDate` | String | The previous period of the same length that `Comparison` compares with |
+| `ListCount` | Integer | Lists the account owns |
+| `Subscribers` | Object | `NewSubscribers` (subscribed in the period, all lists), `Unsubscribes` (all channels and lists) and `TotalSubscribersAtEnd` (subscribed contacts at the end of the period, summed over lists, so a contact on two lists counts twice) |
+| `Campaigns` | Object | Campaigns whose send started in the period, pooled. `HardBounces` and `SoftBounces` are separate here. `Complaints` counts feedback-loop reports received in the period |
+| `Journeys` | Object | Journey email sent in the period, pooled. `JourneysSent` is the number of journeys that sent |
+| `Transactional` | Object | Email gateway sends that are not part of a journey, pooled |
+| `Comparison` | Object | Per section and metric: `current`, `previous`, `delta`, `direction` (`up`, `down`, `flat`) and `mode`. A count has `mode` `percent` and a relative `delta` in percent, `null` when the previous period had none. A rate has `mode` `point` and a `delta` in percentage points |
+| `PerList` | Array | Per list: `NewSubscribers` and `TotalSubscribersAtEnd` |
+| `TopCampaigns`, `TopJourneys` | Array | Up to five each, highest open rate first, ties broken by volume |
+| `DailySeries` | Array | One row per day of the period: `Sends` (campaign and gateway email), `Opens` and `Clicks` (all events, not unique). These rows are UTC days |
+
+Rates are percentages rounded to two decimals. Open, click, unsubscribe and complaint rates are over delivered email, or over sent email when no delivery is recorded (`RateBase` says which, `none` when nothing was sent). Bounce rates are over sent email, and `CTOR` is unique clicks over unique opens.
+
 ## Switch to User Account
 
 <Badge type="info" text="POST" /> `/api/v1/user.switch`
