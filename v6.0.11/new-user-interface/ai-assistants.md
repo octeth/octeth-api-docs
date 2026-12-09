@@ -217,8 +217,6 @@ In a conversation, type `/` or click **+**, then **Plugins**, and select Octeth.
 
 For Kimi Code in the terminal or in VS Code, see [Kimi Code](#kimi-code).
 
-Tested by Octeth on 2026-12-09.
-
 ## Connect Claude Code, Codex and other coding agents
 
 Coding agents connect to the same URL and sign in the same way. Run these commands on your own computer. `<your app domain>` is the domain of your Octeth, for example `mailer.example.com`.
@@ -301,9 +299,9 @@ Kimi Code CLI reads MCP servers from `~/.kimi-code/mcp.json`:
 
 Start Kimi Code and run `/mcp-config login octeth`. Your browser opens the Octeth sign-in page. Sign in and click **Allow**. You can also run `/mcp-config` and add the server interactively.
 
-In Kimi Code for VS Code, open the gear menu, then **MCP Servers**. Add an `http` server with your connector URL and click the authorize button.
+Kimi Code CLI tested by Octeth on 2026-12-09.
 
-Tested by Octeth on 2026-12-09.
+In Kimi Code for VS Code, open the gear menu, then **MCP Servers**. Add an `http` server with your connector URL and click the authorize button.
 
 ### Other agents
 
