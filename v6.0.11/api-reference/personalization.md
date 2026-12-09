@@ -28,6 +28,7 @@ The handler is a thin wrapper over the `Personalization::*` static methods. The 
 | APIKey            | String  | No       | API key for authentication                                                                                   |
 | SubscriberListID  | Integer | Yes      | Subscriber list ID. Must be owned by the authenticated user. Custom fields from this list are merged into the Subscriber catalog. |
 | Categories        | String  | No       | Comma-separated category filter. Defaults to `Subscriber`, `Link` and `User` when omitted or blank. Possible values: `Subscriber`, `Link`, `User`, `RSS`. <Badge type="tip" text="New in v6.0.7" /> `RSS` is returned only when requested, and only to a user whose group has the `Email.RSSFeeds` permission. Without the permission the `RSS` key is absent from `Tags`. |
+| EditorMode        | String  | No       | <Badge type="tip" text="New in v6.0.11" /> The editor the tags are for: `campaign`, `autoresponder` or `confirmation`. When set, the response also carries `PluginTags`, the merge tags that enabled plugins add to that editor's menus. When omitted the response is unchanged. |
 
 **Response Shape:**
 
@@ -36,6 +37,26 @@ The `Tags` object is keyed by category. Categories absent from the request are a
 - `Tag` — the literal tag, including delimiters, returned as-is from the underlying static method.
 - `Label` — human-readable label for the tag.
 - `Description` — one-line description. Empty string for tags that do not have a description today; this field is reserved for incremental enrichment without breaking the response shape.
+
+**Plugin tags** <Badge type="tip" text="New in v6.0.11" />
+
+With `EditorMode`, the response adds a `PluginTags` object with two lists, `Subject` and `Content`. They hold the tags plugins add through the `PersonalizationTags.<Mode>.Subject` and `PersonalizationTags.<Mode>.Content` filters, the same filters the legacy editors use. `Content` is what an email body menu offers and `Subject` is what a subject menu offers. Each entry is `{ "Category": "<plugin category>", "Tags": [ ... ] }`, where `Tags` has the same `Tag`, `Label` and `Description` fields as above. A list with no plugin tags is empty. Plugins the user's group may not use add nothing.
+
+```json [PluginTags with EditorMode=campaign]
+"PluginTags": {
+  "Subject": [
+    { "Category": "Airtable Health", "Tags": [
+      { "Tag": "%AIRTABLEHEALTH:Subject%", "Label": "Subject", "Description": "" }
+    ] }
+  ],
+  "Content": [
+    { "Category": "Airtable Health", "Tags": [
+      { "Tag": "%AIRTABLEHEALTH:Subject%", "Label": "Subject", "Description": "" },
+      { "Tag": "%AIRTABLEHEALTH:Image%",   "Label": "Image",   "Description": "" }
+    ] }
+  ]
+}
+```
 
 ::: warning ErrorCode shape
 On success, `ErrorCode` is the integer `0`. On error, `ErrorCode` is an array of one or more integer codes (e.g., `[2]`). This asymmetry follows the legacy `/api.php` convention used across all Octeth API handlers — typed clients should treat `ErrorCode` as a union of `int | int[]` rather than a single fixed type.
@@ -91,6 +112,7 @@ curl -X POST https://example.com/api.php \
 1: Missing required parameter SubscriberListID
 2: Invalid subscriber list id (list not found or not owned by the authenticated user)
 3: Invalid Categories value (one or more values are not in: Subscriber, Link, User)
+4: Invalid EditorMode value (not one of: campaign, autoresponder, confirmation)
 ```
 
 :::
