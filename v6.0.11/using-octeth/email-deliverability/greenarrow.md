@@ -156,7 +156,7 @@ mail_class default {
 mail_class octeth {
   listid octeth
   virtual_mta ip-1
-  statistic_report_grouping per_instanceid
+  statistic_report_grouping per_instanceid_and_day
   handle_bounce_and_fbl yes
   track_clicks_and_opens no
   manage_unsubscribe_links no
@@ -165,8 +165,9 @@ mail_class octeth {
 
 event_delivery_destination octeth {
   event_delivery_url "https://octeth.example.com/system/mta_events/greenarrow/your-url-token"
+  event_delivery_filter_mail_class octeth
   event_delivery_events delivery_attempt, bounce_all, scomp
-  event_delivery_delivery_attempt_config status_deferral=yes
+  event_delivery_delivery_attempt_config status_deferral=yes include_first_attempt_regardless_of_status=no
   event_delivery_format json
   event_delivery_max_batch_size 100
 }
@@ -211,7 +212,7 @@ Octeth's mail goes through its own Mail Class, `octeth` in the example. Its sett
 - **`track_clicks_and_opens no`.** Octeth already rewrites every link and adds its own open pixel. If GreenArrow tracked them too, each click would pass through two redirects and Octeth's reports would miss what GreenArrow recorded. Octeth also sends `X-GreenArrow-TrackClicks: no` and `X-GreenArrow-TrackOpens: no` on every message, as a second guard.
 - **`manage_unsubscribe_links no` and `auto_list_unsubscribe_header no`.** Octeth adds its own unsubscribe links and `List-Unsubscribe` header.
 - **`handle_bounce_and_fbl yes`.** GreenArrow rewrites the Return-Path to its bounce mailbox and processes bounces and complaints, which is what produces the `bounce_all` and `scomp` events Octeth needs.
-- **`statistic_report_grouping per_instanceid`.** Octeth names each send in `X-GreenArrow-InstanceID`, for example `c42` for campaign 42. These names start with a letter, which the legacy `per_instanceid_legacy` grouping does not accept.
+- **`statistic_report_grouping per_instanceid_and_day`.** Octeth names each send in `X-GreenArrow-InstanceID`, for example `c42` for campaign 42, and GreenArrow keeps one reporting group per InstanceID and day. A campaign's InstanceID is short-lived, but a journey (`j`), an autoresponder (`a`), the email gateway (`g`) and the user-level sends (`u`) keep the same InstanceID for months, and GreenArrow advises against reporting groups that live that long. Octeth's own statistics do not read GreenArrow's reporting groups, so this changes nothing in Octeth. If you change it on a running server, GreenArrow's reports split per day from then on, and earlier reports keep their old grouping. The legacy `per_instanceid_legacy` grouping does not accept InstanceIDs that start with a letter, so do not use it.
 
 Keep the `default` Mail Class for mail that is not Octeth's. GreenArrow needs it, and the [Docker guide](https://www.greenarrowemail.com/docs/greenarrow-engine/Getting-Started/Docker/#configure-sending) creates it in the web interface. Do not send Octeth's mail through it: a `default` class set up with tracking on would rewrite Octeth's links.
 
@@ -243,8 +244,9 @@ The token is `MTA_EVENTS_URL_TOKEN` in Octeth's `.oempro_env`. GreenArrow cannot
 
 What each setting does:
 
+- **`event_delivery_filter_mail_class`.** Posts only the events of mail sent through the listed Mail Classes, so a GreenArrow server that also sends mail for other software does not post that mail's events to Octeth. The value must equal the **Mail Class** field of the delivery server in Step 5, exactly. If it does not match, Octeth receives no events at all: bounces and complaints are never applied and Octeth keeps sending to those addresses. List several classes separated by commas, for example `octeth, octeth_transactional`, when several delivery servers use different Mail Classes. If a delivery server leaves **Mail Class** empty, its mail goes through the SMTP user's default Mail Class in GreenArrow, so name that class here. The **Bounce processing** screen fills this line from your GreenArrow delivery servers. Filtering on Mail Class names with upper-case letters needs GreenArrow 4.377.0 or later; this guide uses 4.384.0. If you copied the block before this line was added, add it: the block works without it, but then every event on the server reaches Octeth.
 - **`event_delivery_events`.** `delivery_attempt` reports deliveries and deferrals, `bounce_all` every bounce, and `scomp` every spam complaint. Keep all three. Without `bounce_all` or `scomp`, Octeth never learns of bounces or complaints and keeps sending to those addresses.
-- **`event_delivery_delivery_attempt_config status_deferral=yes`.** Also report deferrals, which Octeth shows for email gateway messages.
+- **`event_delivery_delivery_attempt_config status_deferral=yes include_first_attempt_regardless_of_status=no`.** Octeth needs deliveries and deferrals only, and shows deferrals for email gateway messages. Without `include_first_attempt_regardless_of_status=no`, GreenArrow also reports the first attempt of every message whatever its status, including internal statuses such as `connmaxout` (GreenArrow's own throttling), which Octeth ignores.
 - **`event_delivery_max_batch_size 100`.** GreenArrow sends up to 100 events per request. Keep it at or below Octeth's `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` (default 1000): Octeth refuses a larger batch with HTTP 413 and queues nothing from it.
 - **Retries.** GreenArrow keeps an event and retries it until Octeth answers with a 2xx status, so an outage on Octeth's side delays events but loses none.
 
@@ -291,7 +293,7 @@ To use your own certificate instead, see GreenArrow's [TLS Certificate Configura
 | **Username** | `octeth-injection@example.com`, the user from Step 3 |
 | **Password** | That user's password |
 | **MTA type** | **GreenArrow Engine** |
-| **Mail Class** | `octeth`, the Mail Class from Step 2. Sent as `X-GreenArrow-MailClass`. Leave it empty only if GreenArrow should use its own default for this user |
+| **Mail Class** | `octeth`, the Mail Class from Step 2. Sent as `X-GreenArrow-MailClass`. Leave it empty only if GreenArrow should use its own default for this user. It must match `event_delivery_filter_mail_class` in Step 2: when you change one, change the other |
 | **Pool** | Optional. A VirtualMTA or routing rule name, sent as `X-GreenArrow-MtaID`. Leave it empty to send through the Mail Class's VirtualMTA |
 
 3. Set the **Domains** tab as for any delivery server, see [Domain Settings](./email-sending#domain-settings). The link and open tracking domains are Octeth's own and stay as they are. The **Mail From Domain** is not used for these messages, because GreenArrow writes its own Return-Path.
@@ -316,7 +318,7 @@ Send a campaign to a small test list with an address you can read, then check ea
 
 **The message arrived without GreenArrow's headers.** Open the received message's source. It has no `X-GreenArrow-` header, and its `Return-Path` is an address at `mail.example.com` that starts with `return-`. GreenArrow adds an `X-Mailer-Info` header of its own.
 
-**It went through the right Mail Class.** In GreenArrow's web interface, the send appears in the statistics of the `octeth` Mail Class. The Return-Path shows it too: after `return-` and the ListID comes the SendID, which starts with the Mail Class name. For campaign 42 in the example's `octeth` class the Return-Path starts with `return-octeth-octeth==c42-`. A SendID that starts with `default=` means the Mail Class name in the delivery server did not match.
+**It went through the right Mail Class.** In GreenArrow's web interface, the send appears in the statistics of the `octeth` Mail Class. The Return-Path shows it too: after `return-` and the ListID comes the SendID, which is the Mail Class name, the day and the InstanceID. For campaign 42 sent on 9 December 2026 in the example's `octeth` class the Return-Path starts with `return-octeth-octeth=20261209=c42-`. A SendID that starts with `default=` means the Mail Class name in the delivery server did not match.
 
 **GreenArrow delivered its events.** The `octeth` destination of the event queue should be empty a few seconds after a send:
 
@@ -353,6 +355,10 @@ What the status code means:
 - **HTTP 413.** `event_delivery_max_batch_size` is larger than `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS`. Lower it and reload GreenArrow's configuration.
 - **HTTP 503.** Octeth could not queue the events, usually because RabbitMQ is down. GreenArrow retries on its own.
 - **No connection.** The GreenArrow server cannot reach `octeth.example.com` on port 443, or the certificate is not valid for that name.
+
+### Sends work but no events reach Octeth
+
+Messages are delivered, but Octeth's bounce webhook health check shows no GreenArrow events and GreenArrow logs no refused requests. Check the Mail Class first: `event_delivery_filter_mail_class` must name the Mail Class the mail really went through. Take the SendID from a received message's Return-Path (Step 6): it starts with that Mail Class name, for example `octeth=`. If it differs from the filter, correct the filter or the delivery server's **Mail Class** field so they match, then reload GreenArrow's configuration. A SendID that starts with `default=` means the delivery server's Mail Class matched no Mail Class in GreenArrow, see the warning in [The Mail Class for Octeth](#the-mail-class-for-octeth).
 
 ### Octeth accepts the events but nothing changes
 
