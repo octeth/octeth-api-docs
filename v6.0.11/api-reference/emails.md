@@ -989,6 +989,169 @@ curl -X POST https://example.com/api.php \
 
 :::
 
+## List Stripo Library Templates <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="GET" /> `/api/v1/stripo.templates.get`
+
+::: tip API Usage Notes
+- Authentication required: User API Key or user session
+- Rate limit: 30 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+- Octeth reads the library with the user's own Stripo project API key, saved per user in the staff **Settings > Integrations** screen. The key is never returned.
+:::
+
+Lists the templates and folders in the authenticated user's own Stripo account, for a "start from a template" picker. The library is available when the Stripo drag-and-drop builder is configured (see `stripo.editor.get`) and the user has a Stripo project API key. Load one template's design with `stripo.template.get`.
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description                                  |
+|-----------|--------|----------|----------------------------------------------|
+| Command   | String | Yes      | API command: `stripo.templates.get`          |
+| SessionID | String | No       | Session ID obtained from login                |
+| APIKey    | String | No       | API key for authentication                   |
+
+**Response Fields:**
+
+| Field     | Type  | Description |
+|-----------|-------|-------------|
+| Templates | Array | One object per template: `TemplateID` (string of digits), `Name`, `FolderID` (empty for a template at the root of the library) and `PreviewImage` (an `https` image address, or empty) |
+| Folders   | Array | One object per folder, parents before their children: `FolderID`, `Name`, `ParentFolderID` (empty for a top-level folder) and `Path` (folder names from the top, joined with ` / `) |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "stripo.templates.get",
+    "SessionID": "your-session-id"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "Templates": [
+    {
+      "TemplateID": "1874231",
+      "Name": "Spring sale",
+      "FolderID": "50121",
+      "PreviewImage": "https://example.stripocdn.email/preview/1874231.png"
+    },
+    {
+      "TemplateID": "1874310",
+      "Name": "Welcome",
+      "FolderID": "",
+      "PreviewImage": ""
+    }
+  ],
+  "Folders": [
+    {
+      "FolderID": "50120",
+      "Name": "Promotions",
+      "ParentFolderID": "",
+      "Path": "Promotions"
+    },
+    {
+      "FolderID": "50121",
+      "Name": "Seasonal",
+      "ParentFolderID": "50120",
+      "Path": "Promotions / Seasonal"
+    }
+  ]
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 1,
+  "ErrorText": "The Stripo template library is not available for this account."
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: The Stripo library is not available to this user (the drag-and-drop builder is not configured, or the user has no Stripo project API key)
+4: Stripo did not answer or refused the request
+99998: Authentication failure or session expired
+```
+
+:::
+
+## Get Stripo Library Template <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="GET" /> `/api/v1/stripo.template.get`
+
+::: tip API Usage Notes
+- Authentication required: User API Key or user session
+- Rate limit: 60 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+- Nothing is stored. Load the design into the drag-and-drop editor and save it with `email.update` (`Mode` `Stripo`, the HTML as `ExtraContent1` and the CSS as `ExtraContent2`).
+:::
+
+Returns one template from the authenticated user's own Stripo account as the HTML and CSS the Stripo drag-and-drop editor opens. The same availability rules as `stripo.templates.get` apply.
+
+**Request Body Parameters:**
+
+| Parameter  | Type   | Required | Description                                              |
+|------------|--------|----------|----------------------------------------------------------|
+| Command    | String | Yes      | API command: `stripo.template.get`                       |
+| SessionID  | String | No       | Session ID obtained from login                           |
+| APIKey     | String | No       | API key for authentication                               |
+| TemplateID | String | Yes      | Stripo template ID from `stripo.templates.get` (digits)  |
+
+**Response Fields:**
+
+| Field      | Type   | Description                               |
+|------------|--------|-------------------------------------------|
+| TemplateID | String | The requested template ID                 |
+| HTML       | String | The template's HTML as Stripo stores it   |
+| CSS        | String | The template's CSS (may be empty)         |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "stripo.template.get",
+    "SessionID": "your-session-id",
+    "TemplateID": "1874231"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "TemplateID": "1874231",
+  "HTML": "<!DOCTYPE html><html>...</html>",
+  "CSS": ".es-wrapper{width:100%}"
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 5,
+  "ErrorText": "TemplateID is missing or invalid"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: The Stripo library is not available to this user (the drag-and-drop builder is not configured, or the user has no Stripo project API key)
+4: Stripo did not answer, refused the request, or has no such template in this account
+5: TemplateID is missing or is not a Stripo template ID
+99998: Authentication failure or session expired
+```
+
+:::
+
 ## Create Email Template
 
 <Badge type="info" text="POST" /> `/api/v1/email.template.create`
