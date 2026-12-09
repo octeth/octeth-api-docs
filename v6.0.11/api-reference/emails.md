@@ -1793,3 +1793,77 @@ curl -X POST https://example.com/api/v1/email.html2text \
 ```
 
 :::
+
+## Import Email Content from a URL <Badge type="tip" text="New in v6.0.11" />
+
+<Badge type="info" text="POST" /> `/api/v1/email.fetchremote`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Rate limit: 20 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+:::
+
+Fetches a public web page and returns its HTML and its title, so an editor can load the page as an email's HTML content. The new interface's campaign content editor uses it for its "Import from URL" action. Nothing is stored: save the HTML with `email.update`.
+
+**Behavior details:**
+
+- Only `http` and `https` URLs are accepted.
+- The URL and every redirect it answers (up to 5) must resolve to public addresses only. Private, loopback, link-local and cloud metadata addresses are refused, and the connection is pinned to the addresses that were checked. A refusal is logged on the server and answered with the same error as an unreachable page (code 6).
+- The whole fetch, redirects included, has a 10 second budget.
+- Pages larger than 1 MB are refused (code 8).
+- `Title` is the text of the page's `<title>` element, with entities decoded and whitespace collapsed, at most 250 characters. It is an empty string when the page has none.
+- A page that is not valid UTF-8 is converted to UTF-8, using the charset its `<meta>` tag declares, or Windows-1252.
+
+**Request Body Parameters:**
+
+| Parameter | Type   | Required | Description                                      |
+|-----------|--------|----------|--------------------------------------------------|
+| Command   | String | Yes      | API command: `email.fetchremote`                 |
+| SessionID | String | No       | Session ID obtained from login                   |
+| APIKey    | String | No       | API key for authentication                       |
+| URL       | String | Yes      | Address of the page to import (`http` or `https`) |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/email.fetchremote \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "email.fetchremote",
+    "APIKey": "your-api-key",
+    "URL": "https://www.example.com/newsletter/spring.html"
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "HTMLContent": "<!DOCTYPE html><html><head><title>Spring sale</title></head><body>...</body></html>",
+  "Title": "Spring sale"
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 7,
+  "ErrorText": "The page answered with HTTP status 404",
+  "HTTPStatus": 404
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: URL is missing
+4: URL is not a valid http or https URL
+6: The page could not be fetched (unreachable host, refused private address, timeout)
+7: The page answered with an HTTP error (HTTPStatus carries the status code)
+8: The page is larger than 1 MB
+9: The page has no content
+429: Too many requests (more than 20 in 60 seconds)
+```
+
+:::
