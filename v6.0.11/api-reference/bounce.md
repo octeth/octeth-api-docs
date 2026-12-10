@@ -660,10 +660,10 @@ curl -X POST https://example.com/api/v1/admin.bounce.feedback.get \
 - Legacy endpoint access via `/api.php` is also supported
 :::
 
-Returns what a bounce sender (PowerMTA through Logstash, or fluentd) needs to post bounces to `/system/bounce_webhook`: whether `BOUNCE_WEBHOOK_AUTH_ENABLED` is on, the webhook URL and the signature header. The signature secret itself is returned only with `Reveal`.
+Returns what a bounce sender (PowerMTA through Logstash, or fluentd) needs to post bounces to `/system/bounce_webhook`: whether `BOUNCE_WEBHOOK_AUTH_ENABLED` is on, the webhook URL and the signature header. The signature secret itself is returned only with `Reveal`, and the GreenArrow event URL token only with `Reveal=greenarrow`. Each secret has its own reveal target, so one call never returns both.
 
 ::: warning The signature secret is a credential
-The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.10). It is returned only when `Reveal` is `1`, every reveal is written to the application log with the AdminID, and a reveal is refused in demo mode. To change it, set a new `BOUNCE_WEBHOOK_SECRET`, which changes it for every sender already configured. Rotating `ADMIN_API_KEY` does not change it. Before v6.0.10 the secret was derived from `OEMPRO_PASSWORD_SALT` and `ADMIN_API_KEY` and also signed Octeth's own calls to its private `/system/*` services. When `BOUNCE_WEBHOOK_SECRET` is empty, that derived value is still returned as a fallback.
+The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.10). It is returned only when `Reveal` is `1`, `true` or `signature`, every reveal is written to the application log with the AdminID, and a reveal is refused in demo mode. To change it, set a new `BOUNCE_WEBHOOK_SECRET`, which changes it for every sender already configured. Rotating `ADMIN_API_KEY` does not change it. Before v6.0.10 the secret was derived from `OEMPRO_PASSWORD_SALT` and `ADMIN_API_KEY` and also signed Octeth's own calls to its private `/system/*` services. When `BOUNCE_WEBHOOK_SECRET` is empty, that derived value is still returned as a fallback.
 :::
 
 `SecretAvailable` is `false` when `BOUNCE_WEBHOOK_SECRET` is empty and `OEMPRO_PASSWORD_SALT` or `ADMIN_API_KEY` is not set either, and a reveal then returns no secret. `WebhookURL` is the endpoint without its query string: the sender adds `?type=pmta` or `?type=fluentd`.
@@ -675,7 +675,7 @@ The secret is the `BOUNCE_WEBHOOK_SECRET` value from `.oempro_env` (since v6.0.1
 | Command     | String  | Yes      | API command: `admin.bounce.webhook.get`                                      |
 | SessionID   | String  | No       | Session ID obtained from `admin.login`                                       |
 | AdminAPIKey | String  | No       | Admin API key (master or per-sub-admin)                                      |
-| Reveal      | Integer | No       | `1` (or `true`) to include `SignatureSecret`. Any other value leaves it out |
+| Reveal      | String  | No       | Which secret to include. Possible values: `1`, `true` or `signature` include `SignatureSecret` only. <Badge type="tip" text="New in v6.0.11" /> `greenarrow` includes `GreenArrowToken` only (with `GreenArrow=1`). Any other value leaves both out. Only the secret asked for is written to the application log |
 | GreenArrow  | Integer | No       | `1` (or `true`) to add the GreenArrow event URL fields. Without it the response is unchanged <Badge type="tip" text="New in v6.0.11" /> |
 | Ses         | Integer | No       | `1` (or `true`) to add the Amazon SES SNS endpoint fields. Without it the response is unchanged <Badge type="tip" text="New in v6.0.11" /> |
 
@@ -740,9 +740,9 @@ With `GreenArrow=1` the response also carries:
 | GreenArrowTokenAvailable | Boolean | `MTA_EVENTS_URL_TOKEN` is set |
 | GreenArrowEventsURL | String | The GreenArrow event URL without its token, for example `https://example.com/system/mta_events/greenarrow/`. The token goes after it |
 | GreenArrowTokenRevealed | Boolean | `true` when `GreenArrowToken` is included |
-| GreenArrowToken | String | Only with `Reveal=1` and a set token: `MTA_EVENTS_URL_TOKEN`. The reveal is logged with the AdminID, and refused in demo mode like the signature's |
+| GreenArrowToken | String | Only with `Reveal=greenarrow` and a set token: `MTA_EVENTS_URL_TOKEN`. `SignatureSecret` is left out of that response. The reveal is logged with the AdminID, and refused in demo mode like the signature's |
 
-Example response with `Reveal=1` and `GreenArrow=1`:
+`Reveal=1` with `GreenArrow=1` returns the signature secret and `GreenArrowTokenRevealed` set to `false`, without the token. Example response with `Reveal=greenarrow` and `GreenArrow=1`:
 
 ```json
 {
@@ -753,8 +753,7 @@ Example response with `Reveal=1` and `GreenArrow=1`:
   "SecretAvailable": true,
   "SignatureHeader": "X-Octeth-Signature",
   "WebhookURL": "https://example.com/system/bounce_webhook",
-  "Revealed": true,
-  "SignatureSecret": "<64 hex characters>",
+  "Revealed": false,
   "GreenArrowTokenAvailable": true,
   "GreenArrowEventsURL": "https://example.com/system/mta_events/greenarrow/",
   "GreenArrowTokenRevealed": true,
