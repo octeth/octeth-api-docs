@@ -51,7 +51,7 @@ Octeth v6.0.11 makes GreenArrow, KumoMTA, PowerMTA and Amazon SES built-in deliv
 - **Amazon SES built in** - Amazon SES is configured on the staff Delivery > Amazon SES screen. Email gateway mail goes to each sender domain's region, an outage in one region no longer takes the whole delivery server down, Octeth creates and verifies each sender domain's SES identity, and removing an address from the suppression list also removes it from the AWS suppression list. See [Amazon SES](/v6.0.11/new-user-interface/staff-email-delivery#amazon-ses) (#4645, #4646, #4647, #4648, #4276)
 - **Feedback-ID header** - Every message carries a `Feedback-ID` header, so Gmail Postmaster Tools reports complaint rates for your streams and supported MTAs can group complaints. The header holds no readable account or campaign IDs (#4153, #4638)
 - **Campaign audience exclusions** - Exclude whole lists and segments from a campaign's audience in the new interface. Auto-resend copies keep the exclusions (#4500, #4550)
-- **Compare campaigns** - Compare two email campaigns side by side from the campaign list and the campaign report (#3917)
+- **Compare campaigns** - Compare two to five sent email campaigns side by side from the campaign list and the campaign report (#3917)
 - **Bulk subscriber actions** - Delete, unsubscribe, tag or untag every subscriber that matches a search, and remove subscribers by status, segment or a pasted list of addresses (#4507, #4506)
 - **Journey step counts** - The journey builder canvas shows how many subscribers reached each step and lists them (#4516)
 - **Auto responder and account reports** - A report for each auto responder, and an account-wide report for a chosen period with a CSV download (#4510, #4512)
