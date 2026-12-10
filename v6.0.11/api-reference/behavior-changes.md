@@ -122,6 +122,10 @@ Records posted to `process_pmta_log_file` whose `bounce-…` originator carries 
 
 The controllers and views of the old user area (`includes/frontend/controllers/user/` and `templates/weefive/desktop/user/`) are deleted. Nothing a browser or an integration sees changes: every `/app/user/...` request still answers the redirect v6.0.10 introduced, a 301 to the new user interface, a 307 for a hosted login form that posts `Command=Login`, and a 410 page for any other POST, including paths whose old page no longer exists. `/app/user/css` and `/app/user/logout/` stay. The redirect now runs before the request is routed, so it no longer depends on the old files. An upgrade copies files without deleting any, so run `./cli/octeth.sh upgrade:remove-retired-files --apply` after upgrading to remove the old files from an upgraded install (without `--apply` it only lists them). The commented `url_user_area` rule is gone from the shipped `haproxy.cfg`. There is no switch that brings the old user area back: to return to it, restore the backup taken before the upgrade (octeth/oempro#4520).
 
+### The public campaign archive and the web version of an email no longer run scripts
+
+The public campaign archive page (`archive.php`) and the browser version of a campaign or autoresponder email (`web_browser.php`, `wb.php`) are now served with a `Content-Security-Policy: sandbox` header and `X-Content-Type-Options: nosniff`. Scripts, forms and plugins in those pages do not run, and links still open. A custom archive template that relied on JavaScript loses that behaviour. Email content is unaffected in mail clients, which never run scripts. Campaign names in the default archive template are now shown as text, so markup in a name is no longer rendered (octeth/oempro#4745).
+
 ## Upgrade checklist
 
 - After upgrading, run `./cli/octeth.sh upgrade:remove-retired-files --apply` to remove the deleted legacy user area files. `/app/user/...` links keep redirecting either way.
