@@ -12,27 +12,91 @@ This document tracks the complete release history of Octeth, including new featu
 
 ### Release Summary
 
-Release in progress. Changelog will be updated upon release.
+Octeth v6.0.11 makes GreenArrow, KumoMTA, PowerMTA and Amazon SES built-in delivery server types, with routing, setup guidance, health checks and delivery feedback from each of them, and adds a Feedback-ID header to every message. The new interface gains campaign exclusions, campaign comparison, bulk subscriber actions, journey step counts and new reports, and the old user area's files are removed. It also contains security fixes, so upgrade as soon as possible. This release changes behavior on upgrade, so read the Upgrade Notes and the [API behavior changes in v6.0.11](/v6.0.11/api-reference/behavior-changes) before upgrading an installation that other systems call.
 
 ### New Features
 
-- (To be documented)
+- **GreenArrow, KumoMTA and PowerMTA delivery servers** - A delivery server can be set to GreenArrow, KumoMTA or PowerMTA with a pool, and Octeth adds the routing headers each one needs. PowerMTA servers get a setup panel with configuration fragments, health and queue state from the management API, and an offer to switch when an SMTP server turns out to be PowerMTA. Configuration output for all three is generated, and each has a setup guide: [GreenArrow](/v6.0.11/using-octeth/email-deliverability/greenarrow), [KumoMTA](/v6.0.11/using-octeth/email-deliverability/kumomta) and [PowerMTA](/v6.0.11/using-octeth/email-deliverability/powermta) (#4152, #4632, #4686, #4687, #4688, #4689, #4154, #4481, #4633, #4690)
+- **Delivery feedback from every MTA** - Delivered, deferred, bounced and complained events from GreenArrow, KumoMTA, PowerMTA and Amazon SES arrive through one event endpoint with deduplication and shared bounce classification. Email gateway event listings can filter on deferrals, and gateway complaints appear as events (#4148, #4149, #4150, #4151, #4724)
+- **Amazon SES built in** - Amazon SES is configured on the staff Delivery > Amazon SES screen. Email gateway mail goes to each sender domain's region, an outage in one region no longer takes the whole delivery server down, Octeth creates and verifies each sender domain's SES identity, and removing an address from the suppression list also removes it from the AWS suppression list. See [Amazon SES](/v6.0.11/new-user-interface/staff-email-delivery#amazon-ses) (#4645, #4646, #4647, #4648, #4276)
+- **Feedback-ID header** - Every message carries a `Feedback-ID` header, so Gmail Postmaster Tools reports complaint rates for your streams and supported MTAs can group complaints. The header holds no readable account or campaign IDs (#4153, #4638)
+- **Campaign audience exclusions** - Exclude whole lists and segments from a campaign's audience in the new interface. Auto-resend copies keep the exclusions (#4500, #4550)
+- **Compare campaigns** - Compare two email campaigns side by side from the campaign list and the campaign report (#3917)
+- **Bulk subscriber actions** - Delete, unsubscribe, tag or untag every subscriber that matches a search, and remove subscribers by status, segment or a pasted list of addresses (#4507, #4506)
+- **Journey step counts** - The journey builder canvas shows how many subscribers reached each step and lists them (#4516)
+- **Auto responder and account reports** - A report for each auto responder, and an account-wide report for a chosen period with a CSV download (#4510, #4512)
 
 ### Enhancements
 
-- (To be documented)
+- **Campaign report** - A full link report, a conversions tab and an export of the campaign's daily statistics (#4498, #4505)
+- **Automated campaign reports** - Create and manage scheduled campaign reports in the new interface (#4497)
+- **Campaign tools** - Duplicate a campaign from the list or a draft, generate public archive URLs, import email content from a URL, and start a campaign from your Stripo template library (#4502, #4499, #4503, #4504)
+- **Repeating schedules** - Repeating campaigns can send on several days of the month, in chosen months and at several times of day (#4501)
+- **Subscriber tools** - Change a subscriber's email address and download the duplicate and failed rows of an import (#4509, #4508)
+- **Account settings** - Default sender information and the full profile fields on the Account screen (#4513)
+- **More list and sender domain options** - Set the Unsubscribe All option on inbound unsubscription webhooks, copy auto responders from another list, and clear a sender domain's pending transactional queue (#4514, #4731, #4511, #4515)
+- **Journey SMS step** - The SMS step lists your SMS gateways and offers a Sender ID picker (#4517)
+- **Plug-in merge tags** - Merge tags that plug-ins provide appear in the new interface's merge tag menus (#4524)
+- **Shorter return paths** - Campaign return paths use compact IDs and stay under the 64-character limit SMTP sets, so receiving servers no longer reject or rewrite them and bounces are attributed (#4563)
+- **Health checks** - The health check reports a domain verification code that no longer matches the installation's keys, the new interface's health page no longer reports warnings as failures, and the proxy check no longer fails behind a CDN (#4539, #4546, #4711)
 
 ### Bug Fixes
 
-- (To be documented)
+- **System email over TLS** - System emails sent through a delivery server that requires TLS are delivered again (#4726)
+- **Routing headers from Email Delivery settings** - `X-Job` and `X-Virtual-MTA` headers set in the system-wide Email Delivery headers are kept again (#4695)
+- **Bulk delete and unsubscribe** - Background delete and unsubscribe jobs act only on the subscribers that match the filter (#4584)
+- **Repeating campaigns** - Weekly and monthly repeating campaigns saved in the new interface send only on their chosen days instead of every day (#4501)
+- **Open tracking** - Opens are tracked, and the gateway opt-out link is added, when an email's closing body tag is in capitals or missing (#4738)
+- **Bounce mailbox processing** - A bounce for a message from another installation no longer stops the processing of the bounce mailbox (#4572)
+- **Opt-in confirmation failures** - A failed confirmation email no longer leaves an API subscriber stuck as Opt-In Pending with no usable error (#4484)
+- **Journey Yes/No steps** - Saving a journey keeps the actions under its Yes/No steps (#4523)
+- **Confirmation email routing** - Opt-in confirmation emails carry the delivery server's routing headers, so their bounces are attributed (#4629, #4694)
+- **Sign-out page** - The new interface honours the user group's custom sign-out URL (#4522)
+- **Subscriber list empty states** - Empty subscriber lists no longer promise a sign-up form the new interface does not offer (#4521)
+- **Credential encryption on upgrade** - The upgrade encrypts stored credentials in larger database columns too, and reports any it skips (#4527)
+- **SMS queue reliability** - The SMS enqueue worker no longer risks saving a half-written page of messages after a failed rollback (#4529)
+- **IP allow lists** - The security plug-in's allow list and forwarded-address rules apply to requests from the new interface (#4519)
 
 ### Security Patches
 
-- (To be documented)
+- **Signed tracking and unsubscribe links** - Open, click and unsubscribe links carry a keyed tag over the IDs they name, so a changed link records no open or click and opts nobody out. Retired legacy open and click tracker addresses no longer record anything (#4614, #4620, #4623)
+- **Bounce and complaint attribution** - Campaign return paths, opt-in confirmation return paths and abuse message IDs are signed and checked on every bounce, delivery and complaint path, so forged bounces, feedback loop reports and unsubscribe emails cannot suppress another account's subscribers (#4547, #4560, #4561, #4562, #4565, #4576, #4590, #4708, #4709)
+- **Amazon SES notifications** - Bounce, complaint and delivery notifications are accepted only when Amazon SNS signed them for a configured topic, and spoofed complaint mail no longer writes suppressions (#4566, #4567, #4589, #4673)
+- **SendGrid and Mailgun webhooks** - Events are accepted only with a valid signature and suppress the address only for the sending account (#4599)
+- **Sender domain ownership** - Sender domains refuse public suffixes and mailbox-provider domains, and a campaign, auto responder, opt-in or journey email cannot send from a domain another account holds (#4652, #4656, #4659, #4660, #4668)
+- **Email headers** - The email gateway API drops caller-supplied From, Sender, DKIM-Signature and other reserved headers, senders cannot set MTA routing headers, and the PowerMTA relay domain output lists only return-path domains (#4661, #4651, #4662, #4700)
+- **Account email and username** - `user.update` asks for the current password before a user credential changes the account email address or username (#4598)
+- **Drag-and-drop editor tokens** - Editor tokens are issued only to signed-in users, with a per-user limit and the editor's user role (#4532, #4549)
+- **Opt-in confirmation limits** - Each account can send a limited number of double opt-in confirmation emails an hour (#4456)
+- **Public archive pages** - The public campaign archive and web version pages show campaign content with scripts disabled (#4745)
+- **Amazon SES and plug-in access** - Restricted sub-admins cannot clear the shared AWS suppression list, SES identity actions check the domain owner, and retired plug-ins cannot be reached (#4676, #4677, #4683)
+- **Request handling** - Stricter checks on request bodies, request IDs and lookup criteria in the backend, and PowerMTA management API checks refuse unsafe addresses (#4531, #4600, #4605, #4609, #4693, #4701)
+- **Security fixes** - This release fixes further security issues. Upgrade as soon as possible.
 
 ### Upgrade Notes
 
-- **SendGrid and Mailgun plug-ins: set the webhook signing key before upgrading.** The SendGrid connector's event webhook now accepts only requests signed by SendGrid. Turn on "Signed Event Webhook" in SendGrid (Settings, Mail Settings, Event Webhook) and put the verification key it shows into `SENDGRID_WEBHOOK_VERIFICATION_KEY` in `plugins/sendgridconnector/.env`. Each bounce, spam report or unsubscribe is now suppressed for the account that sent the message, not for every account on the installation, so `SENDGRID_EMAIL_HEADER=true` must be set in `.oempro_env`, and events without an abuse ID are dropped. The Mailgun plug-in's webhooks now require Mailgun's signature: store the HTTP webhook signing key from Mailgun (Sending, Webhooks) in the plug-in's admin dashboard. Until a key is set, both webhooks refuse every request. Mailgun events for messages sent before the upgrade are not processed.
+- **SendGrid and Mailgun plug-ins: set the webhook signing key before upgrading.** The SendGrid connector's event webhook now accepts only requests signed by SendGrid. Turn on "Signed Event Webhook" in SendGrid (Settings, Mail Settings, Event Webhook) and put the verification key it shows into `SENDGRID_WEBHOOK_VERIFICATION_KEY` in `plugins/sendgridconnector/.env`. Each bounce, spam report or unsubscribe is now suppressed for the account that sent the message, not for every account on the installation, so `SENDGRID_EMAIL_HEADER=true` must be set in `.oempro_env`, and events without an abuse ID are dropped. The Mailgun plug-in's webhooks now require Mailgun's signature: store the HTTP webhook signing key from Mailgun (Sending, Webhooks) in the plug-in's admin dashboard. Until a key is set, both webhooks refuse every request. Mailgun events for messages sent before the upgrade are not processed (#4599)
+- **The Amazon SES plug-in is retired** - The upgrade moves its settings to the staff Delivery > Amazon SES screen, sets delivery servers that use an Amazon SES SMTP host to the Amazon SES type, and turns the plug-in off. SNS subscriptions keep working with no change in AWS, but only messages from the topics configured for each event are accepted, so check the topic ARNs. Bounce classification follows the shared rules, so a transient SES bounce is no longer treated as hard. After the upgrade, check the Amazon SES screen, then delete `plugins/amazonses/.env`: it holds the AWS secret access key and the DKIM private key in plaintext, and Octeth no longer reads it (#4649, #4681, #4566, #4589, #4646, #4647, #4648)
+- **Remove the old user area's files** - The old user area's controllers and views are deleted. `/app/user/` links keep redirecting to the new interface, but the upgrade does not delete files, so run `./cli/octeth.sh upgrade:remove-retired-files` to preview the list and add `--apply` to remove them. There is no setting that brings the old user area back: to return to it, restore the backup taken before the upgrade. The four old user-screen plug-in hooks (uilogo, customcode, gaclickregister, ai) no longer run (#4520, #4518)
+- **Opt-in confirmations are limited** - The upgrade adds `OPTIN_CONFIRMATION_LIMIT_PER_USER=1000` and `OPTIN_CONFIRMATION_LIMIT_WINDOW_SECONDS=3600`, so each account sends at most 1,000 double opt-in confirmation emails an hour across the API, imports and subscription forms. Over the limit the contact is still added as Opt-In Pending without the email. If one account imports or collects more than that, raise the limit before upgrading, or set it to 0 to turn it off. `OPTIN_CONFIRMATION_RESEND_LIMIT=3` limits the new `subscriber.resendconfirmation` to 3 resends per subscriber in 30 days (#4456)
+- **A failed confirmation email no longer fails the subscription** - `subscriber.subscribe` and `subscriber.create` answer success with `ConfirmationEmailSent: false` instead of an error, so an integration that retried on that error should call `subscriber.resendconfirmation` instead (#4484)
+- **Changing an account email needs the current password** - An integration that changes a user's own email address or username through `user.update` with a user API key or session must send `CurrentPassword` (#4598)
+- **Sender domain checks** - New sender domains refuse public suffixes such as `co.uk` and mailbox-provider domains such as `gmail.com`, including journey senders in free-text mode. The upgrade adds `SENDER_DOMAIN_ALLOWED_MAILBOX_DOMAINS=` (empty), which refuses every mailbox-provider domain: list any your installation must still accept. A From address at a domain another account holds is refused. Existing sender domains are not changed (#4652, #4656, #4659)
+- **Email gateway headers** - Reserved headers such as `From`, `Sender`, `Reply-To` and `DKIM-Signature` in the email gateway `Headers` object are dropped and logged. Use the dedicated parameters instead (#4661)
+- **MTA routing headers** - `X-GreenArrow-*`, `X-Tenant`, `X-Campaign`, `X-KumoRef`, `X-Virtual-MTA` and `X-Job` headers that senders, user groups or users set are removed from every message, opt-in confirmations included. If you route mail to GreenArrow, KumoMTA or PowerMTA pools with such headers, set the delivery server's MTA type and pool instead, or move `X-Virtual-MTA` and `X-Job` to the system-wide Email Delivery headers, which keep them (#4152, #4632, #4686, #4695, #4694)
+- **MTA configuration output** - `sender.domains` now lists only enabled sender domains, and its `powermta-relay-domains` output lists return-path domains only. Regenerate any PowerMTA configuration that includes it after upgrading (#4651)
+- **New return path format and a 30-day window** - Campaign return paths change to `bounce-b2-...` with letters and digits, so update any MTA rule or log parser that expects digits only. Bounces and complaints for mail sent before the upgrade are applied for 30 days after it (`VERP_LEGACY_WINDOW_DAYS=30`, added by the upgrade) and refused after that (#4563, #4560)
+- **Older unsubscribe links** - Unsubscribe links in mail sent before the upgrade keep working for 90 days when Octeth's send records show the mail went to that subscriber. Other unsigned links open a form that asks for the email address. A custom unsubscribe form that posts to `unsubscribe.php` must send `FormValue_EmailAddress` and `FormValue_ListID`. Check custom plug-ins against the [behavior changes page](/v6.0.11/api-reference/behavior-changes) after upgrading (#4623)
+- **Older tracking links** - Opens and clicks from links in mail sent before the upgrade are recorded for up to 90 days while `TRACKING_LINKS_ACCEPT_LEGACY=true`, the default the upgrade adds. Set it to `false` once they stop arriving (#4620)
+- **Older web version links** - Web version and share links in mail sent before the upgrade keep opening while `WEB_VERSION_ACCEPT_LEGACY=true`, the default the upgrade adds. Set it to `false` once they stop arriving
+- **Feedback-ID header** - The upgrade fills `FEEDBACK_ID_SENDER_ID` with a random value, and every message then carries a `Feedback-ID` header. Keep the value stable, because Gmail groups the stream by it. A `Feedback-ID` set in an administrator's custom email headers replaces Octeth's (#4153, #4638)
+- **GreenArrow event address** - The upgrade writes a random `MTA_EVENTS_URL_TOKEN`, which GreenArrow uses in its event notification address. See the [GreenArrow guide](/v6.0.11/using-octeth/email-deliverability/greenarrow) (#4150)
+- **Drag-and-drop editor role** - The upgrade adds `STRIPO_EDITOR_ROLE=USER`, so editor tokens carry the User role instead of Admin. If your Stripo gallery folders grant upload to Admin only, grant the User role upload in Stripo or set `STRIPO_EDITOR_ROLE=ADMIN`. An integration that requested editor tokens with a user API key must sign the user in instead (#4532)
+- **Repeating campaigns** - The upgrade repairs weekly and monthly repeating campaigns that were sending every day, so they send only on their chosen days from now on (#4501)
+- **Journey Yes/No steps** - `journey.actions.update` keeps the branch actions of Yes/No steps, so a branch you leave out or send empty now removes its stored actions (#4523)
+- **Verify the download** - Upgrades run from v6.0.10 refuse a package without a valid signature. On an older installation, compare the SHA-256 of the downloaded zip with the line below, as described in [Verify the Download](/v6.0.11/getting-started/upgrading-octeth#verify-the-download)
+
+SHA-256 of oempro-rel-v6.0.11.zip: `65e92cfbaad4f6dfcd833008d1374523dc4ec3c72f0e8c86ffe886acc19c6316`
 
 ### Deprecations
 

@@ -8,12 +8,6 @@ description: Deliberate API behavior changes in Octeth v6.0.11 that an existing 
 
 This page lists every deliberate change in v6.0.11 that an existing integration can observe, so you can check your code against it before upgrading.
 
-::: info Release in progress
-This page is written as changes merge during the release cycle, not at release time. A deliberate contract change reads as an ordinary bug fix in the commit log, so a page assembled from commit subjects at the end of a cycle will miss it.
-
-If this notice is still here when the release ships, there were no observable API behavior changes in v6.0.11.
-:::
-
 ## Tier 1: changes that can break an integration
 
 ### Amazon SES plugin: SNS events are accepted only from the configured topics
@@ -94,7 +88,7 @@ The envelope sender of campaign and autoresponder mail changes from `bounce-<six
 
 ### `sender.domains` lists enabled sender domains only
 
-Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) format now lists only sender domains whose status is Enabled, with their bounce domains. Before v6.0.11 the `json`, `powermta-bounce-domains` and `powermta-relay-domains` outputs also listed domains that were pending approval, disabled, suspended, blocked or deleted. A domain appears in the output once it is enabled, the same moment Octeth starts sending from it. The new `kumomta-listener-domains` output lists the bounce domains only, with `log_oob` and `log_arf` (octeth/oempro#4650).
+Every [`sender.domains`](/v6.0.11/api-reference/emailgateway#get-all-sender-domains-for-mta-configuration) format now lists only sender domains whose status is Enabled, with their bounce domains. Before v6.0.11 the `json`, `powermta-bounce-domains` and `powermta-relay-domains` outputs also listed domains that were pending approval, disabled, suspended, blocked or deleted. A domain appears in the output once it is enabled, the same moment Octeth starts sending from it. The new `kumomta-listener-domains` output lists the bounce domains only, with `log_oob` and `log_arf`.
 
 ### Amazon SES delivery servers: per-region health and routing
 
