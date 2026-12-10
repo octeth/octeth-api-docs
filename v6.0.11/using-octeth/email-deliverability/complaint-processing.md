@@ -151,7 +151,7 @@ PowerMTA complaints reach Octeth in one of three ways:
 
 1. **FBL report emails.** Point your ISP feedback loop registrations at the **FBL Incoming Email Address** and let Octeth read the reports through the [email pipe](#email-pipe-direct-fbl) or [POP3 mailbox polling](#pop3-mailbox-polling). Octeth identifies the subscriber from the `X-MessageID` header of the original message. No PowerMTA accounting setup is needed for this path.
 2. **PowerMTA `f` records through the MTA event endpoint.** <Badge type="tip" text="New in v6.0.11" /> PowerMTA receives the FBL reports itself through its `<feedback-loop-processor>` and logs each one as an `f` record in the accounting file Octeth's PowerMTA delivery server setup panel prints. A forwarder posts it, with the deliveries and bounces, to `/system/mta_events/pmta`. Octeth matches the complaint through the original message's return path and suppresses the address for the account that sent it. See [PowerMTA Setup](./powermta#step-7-bounce-messages-and-complaint-reports).
-3. **PowerMTA `f` records through `process_pmta_log_file` (legacy).** A log shipper posts the `f` records of a separate accounting file to the `process_pmta_log_file` API command, which handles them in the PowerMTA log processor.
+3. **PowerMTA `f` records through `process_pmta_log_file` (legacy).** A log shipper posts the `f` records of a separate accounting file to the `process_pmta_log_file` API command, which handles them in the PowerMTA log processor. This route is deprecated: Octeth logs a warning at most once an hour while it receives records. Move to the MTA event endpoint with the Vector configuration of [PowerMTA Setup](./powermta#step-6-forward-the-accounting-records-to-octeth).
 
 Use one of the last two, never both: each applies what it receives, so a complaint posted both ways is counted twice. The rest of this section covers the legacy third path.
 
@@ -190,7 +190,9 @@ pmta reload
 
 #### Step 2: Post `f` Records to `process_pmta_log_file`
 
-Configure a log shipper (for example [Logstash](https://www.elastic.co/logstash), [Fluentd](https://www.fluentd.org/), [Vector](https://vector.dev/) or a custom script) to read `/var/log/pmta/fbl.csv` and post the records to the [Process PowerMTA Log File](/{V}/api-reference/system#process-powermta-log-file) command. The command takes a JSON array of records and authenticates with the Admin API key as a Bearer token.
+For a new setup, use the MTA event endpoint instead (item 2 above): it also records deliveries, deferrals and bounces.
+
+Configure a log shipper (for example [Logstash](https://www.elastic.co/logstash), [Fluentd](https://www.fluentd.org/) or a custom script) to read `/var/log/pmta/fbl.csv` and post the records to the [Process PowerMTA Log File](/{V}/api-reference/system#process-powermta-log-file) command. The command takes a JSON array of records and authenticates with the Admin API key as a Bearer token.
 
 Map each `f` record to these fields. The processor rejects a record that lacks any of them:
 

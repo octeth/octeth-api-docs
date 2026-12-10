@@ -31,7 +31,7 @@ You need:
 - A **bounce domain**, such as `m1.example.com`. It is the **Mail From Domain** of the delivery server in Octeth, so it is the domain of every return path. It needs an SPF record that allows the sending IPs, and an MX record that decides where bounce messages and complaint reports go, see [Step 7](#step-7-bounce-messages-and-complaint-reports).
 - **DNS access** for each sender domain, to publish DKIM keys.
 - **Network access**: the PowerMTA SMTP port Octeth uses open from the Octeth server (or every server that runs Octeth's send engine), HTTPS from the PowerMTA server to Octeth for the forwarder, and, for monitoring, PowerMTA's management port open to Octeth's address only.
-- A **log forwarder** on the PowerMTA server that can read a CSV file and post JSON with a custom header, such as Vector, Fluentd or Logstash. Octeth does not yet ship a ready-made forwarder configuration for PowerMTA, see [Step 6](#step-6-forward-the-accounting-records-to-octeth).
+- **[Vector](https://vector.dev/) 0.36 or later** on the PowerMTA server, to forward the accounting records. Octeth prints its configuration, see [Step 6](#step-6-forward-the-accounting-records-to-octeth).
 - Octeth's **Admin API key**, to fetch the bounce and relay domain files.
 
 ## Step 1: Generate the Configuration for Your Sender Domains
@@ -167,41 +167,54 @@ PowerMTA writes `rb` records only when it has a `<bounce-processor>`, and `f` re
 
 Octeth decides whether a bounce is hard from the enhanced status code in `dsnStatus` or `dsnDiag`, and uses PowerMTA's `bounceCat` only when the code does not say. See [MTA Event Endpoint](./bounce-processing#mta-event-endpoint) for the rules.
 
-## Step 6: Forward the Accounting Records to Octeth
+## Step 6: Forward the Accounting Records to Octeth <Badge type="tip" text="Vector configuration new in v6.0.11" />
 
-A forwarder on the PowerMTA server reads `/var/log/pmta/octeth-acct.csv` and posts the records to Octeth's PowerMTA event URL:
+Vector on the PowerMTA server reads `/var/log/pmta/octeth-acct.csv` and posts the records to Octeth's PowerMTA event URL:
 
 ```
 POST https://octeth.example.com/system/mta_events/pmta
 ```
 
-The delivery server's setup panel in Octeth shows this URL as **Event URL**. Octeth does not yet bundle a forwarder for it, so configure the log shipper you run. It must:
+The delivery server's setup panel in Octeth shows this URL as **Event URL**, and below it, under **Vector forwarder**, a complete Vector configuration for this install. The same configuration, with `octeth.example.com` as the host, ships as `_dockerfiles/examples/vector-powermta.yaml` in the Octeth package.
 
-1. **Name the fields.** Turn each line into a JSON object keyed by the field names of its record type's `record-fields` line, with the first column as `type`. For example:
+1. **Install Vector** on the PowerMTA server from its [package repository](https://vector.dev/docs/setup/installation/package-managers/). The package runs Vector as a service that reads `/etc/vector/vector.yaml`.
+2. **Save the configuration.** Copy the **Vector forwarder** block from the setup panel to `/etc/vector/vector.yaml`, replacing the sample the package installed.
+3. **Set the signature.** Go to **Deliverability** > **Bounce processing** in the staff area, open the **Webhooks** tab and reveal **Signature (X-Octeth-Signature header)**. Every reveal is recorded in the staff audit log. The value is `BOUNCE_WEBHOOK_SECRET` in Octeth's `.oempro_env`. Add it to Vector's environment file, `/etc/default/vector`, and keep that file readable by root only:
 
-   ```json
-   {
-     "type": "d",
-     "timeLogged": "2026-12-01 10:00:00+0000",
-     "orig": "bounce-b2-…@m1.example.com",
-     "rcpt": "user@example.net",
-     "dsnStatus": "2.0.0 (success)",
-     "dsnDiag": "smtp;250 2.0.0 OK",
-     "jobId": "u12-c345",
-     "vmta": "vmta-pool-a",
-     "header_X-Octeth-Token": ""
-   }
+   ```bash
+   OCTETH_SIGNATURE=your-signature
    ```
 
-2. **Post it.** Send one object, or several as a JSON array, with `Content-Type: application/json` and the header `X-Octeth-Signature: <signature>`. To get the signature, go to **Deliverability** > **Bounce processing** in the staff area, open the **Webhooks** tab and reveal **Signature (X-Octeth-Signature header)**. Every reveal is recorded in the staff audit log. The value is `BOUNCE_WEBHOOK_SECRET` in Octeth's `.oempro_env`. Use the `https://` URL: the signature travels in a header of every request.
-3. **Keep batches small.** A request may hold up to `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` records (default 1000). Octeth refuses a larger request with HTTP 413 and queues nothing from it.
-4. **Retry on 5xx.** Octeth answers HTTP 200 once every record is queued, and HTTP 503 when it could not queue them. Retry a 503 or any other 5xx later. Posting a record again is safe: Octeth applies each event once. Do not retry a 401 (wrong signature), 400 (the body is not JSON) or 413 without fixing the cause.
-5. **Follow the file.** PowerMTA moves the file aside every hour or at 250 MB and deletes old files after eight days (`move-interval`, `max-size` and `delete-after`). The forwarder must pick up the new file and remember its position across restarts.
+   The configuration reads the header value from `OCTETH_SIGNATURE`, so the secret is never written into `vector.yaml`. Vector refuses to start when the variable is empty.
+4. **Start Vector**: `systemctl restart vector`, then `journalctl -u vector -f` to follow it.
 
-Octeth ignores record types it does not read, so a header line or an `r` record does no harm. Leave the field names exactly as PowerMTA writes them: Octeth reads `type`, `orig`, `rcpt`, `bounceCat`, `dsnStatus`, `dsnDiag` and `timeLogged`, and keeps `jobId` and `vmta` with the event.
+What the configuration does:
+
+- **Reads the accounting file and its moved copies.** PowerMTA moves the file aside every hour or at 250 MB and deletes old files after eight days (`move-interval`, `max-size` and `delete-after`). The configuration follows `/var/log/pmta/octeth-acct*.csv` and tracks each file by inode, so a moved file is finished and the new one is picked up. Its position is kept in `/var/lib/vector`, so a restart does not post records again. On its first start it reads the files from the beginning. If another forwarder already posted the records of this file, set `read_from: end` before the first start, or every record it already posted is applied again.
+- **Names each record's fields.** The accounting file mixes record types with different field lists, so each line is named by the `record-fields` line of its type in [Step 5](#step-5-the-accounting-file). Header rows and record types Octeth does not read are dropped. If you change the accounting block, copy the Vector configuration from the panel again.
+- **Posts batches.** Up to 500 records per request, as a JSON array with `Content-Type: application/json` and the `X-Octeth-Signature` header. Octeth accepts up to `BOUNCE_WEBHOOK_FLUENTD_MAX_EVENTS` records per request (default 1000). If you lowered that setting below 500, lower `max_events` to match, or Octeth refuses each full batch with HTTP 413. Use the `https://` URL: the signature travels in a header of every request.
+- **Retries until Octeth accepts them.** Octeth answers HTTP 200 once every record is queued and HTTP 503 when it could not queue them. Vector retries a 5xx answer or a timeout and buffers records on disk meanwhile. The file position moves on only after Octeth accepted the batch. Posting a record again is safe: Octeth applies each event once.
+
+If you run another log shipper instead, it must do the same: name the fields per record type, with the first column as `type`, and post one JSON object, or several as a JSON array, with the signature header. For example:
+
+```json
+{
+  "type": "d",
+  "timeLogged": "2026-12-01 10:00:00+0000",
+  "orig": "bounce-b2-…@m1.example.com",
+  "rcpt": "user@example.net",
+  "dsnStatus": "2.0.0 (success)",
+  "dsnDiag": "smtp;250 2.0.0 OK",
+  "jobId": "u12-c345",
+  "vmta": "vmta-pool-a",
+  "header_X-Octeth-Token": ""
+}
+```
+
+Leave the field names exactly as PowerMTA writes them: Octeth reads `type`, `orig`, `rcpt`, `bounceCat`, `dsnStatus`, `dsnDiag` and `timeLogged`, and keeps `jobId` and `vmta` with the event. Do not retry a 401 (wrong signature), 400 (the body is not JSON) or 413 without fixing the cause.
 
 ::: warning Run one forwarder
-Installs set up before v6.0.11 may run a Logstash pipeline that posts PowerMTA bounces to `/system/bounce_webhook?type=pmta`, or a shipper that posts `f` records to the `process_pmta_log_file` API command. Each route applies what it receives, so running one of them next to this forwarder counts every bounce or complaint twice. Stop the old route when the forwarder starts. The Logstash pipeline also reports bounces only, without deliveries, deferrals or complaints. See [PowerMTA Integration](./bounce-processing#powermta-integration).
+Installs set up before v6.0.11 may run a Logstash pipeline that posts PowerMTA bounces to `/system/bounce_webhook?type=pmta`, or a shipper that posts `f` records to the `process_pmta_log_file` API command. Each route applies what it receives, so running one of them next to this forwarder counts every bounce or complaint twice. Stop the old route when the forwarder starts. The Logstash pipeline also reports bounces only, without deliveries, deferrals or complaints. See [PowerMTA Integration](./bounce-processing#powermta-integration). From v6.0.11 these routes log a deprecation warning in Octeth's log, at most once an hour each, until they stop receiving records.
 :::
 
 ## Step 7: Bounce Messages and Complaint Reports
@@ -325,6 +338,8 @@ curl -sS -X POST https://octeth.example.com/system/mta_events/pmta \
 
 The answer is `{"StatusCode":250,"StatusMsg":"Received 0 records, queued 0 events."}`. HTTP 401 means the signature is wrong.
 
+**Vector is posting.** `journalctl -u vector` shows no `http` sink errors after the first records are written. An error with `status=401` means the signature in `/etc/default/vector` is wrong.
+
 **The message went out with Octeth's return path.** Open the received message's source. Its `Return-Path` starts with `bounce-` on the bounce domain, and it carries a `DKIM-Signature`.
 
 **PowerMTA recorded the campaign and the virtual MTA.** Follow the accounting file while you send:
@@ -340,6 +355,11 @@ A `d` record for campaign 345 of user 12, sent through a delivery server with **
 **Monitoring works.** If you set up [Step 9](#step-9-monitor-powermta-through-its-management-api), the delivery server list shows **PowerMTA: Reachable** under the server's status.
 
 ## Troubleshooting
+
+### Vector does not start
+
+- **`Non-empty environment variable required in config. name = "OCTETH_SIGNATURE"`.** The signature is missing from `/etc/default/vector`, or the service does not read that file. Add it and restart Vector.
+- **Permission denied on the accounting file.** Vector runs as the `vector` user. The accounting block sets `world-readable yes`, so check that it is in `/etc/pmta/config` and that PowerMTA was reloaded.
 
 ### Octeth refuses the forwarder's requests
 

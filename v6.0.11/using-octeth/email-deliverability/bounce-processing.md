@@ -398,13 +398,15 @@ Octeth also reads `tq` records as deferrals, but they name no recipient, so the 
 
 #### Setting up PowerMTA
 
-[PowerMTA Setup](./powermta) takes you through the whole setup: the SMTP user and source with `process-x-virtual-mta yes` and `process-x-job yes`, virtual MTAs and pools, DKIM signing, the accounting file, what the forwarder must do, the bounce and relay domain files, the PowerMTA delivery server in Octeth and the management API that shows PowerMTA's queue to staff. A PowerMTA delivery server's setup panel, on the Create page and the Edit page's Connection tab, shows the event URL, the accounting directives and the commands that fetch the bounce and relay domain files.
+[PowerMTA Setup](./powermta) takes you through the whole setup: the SMTP user and source with `process-x-virtual-mta yes` and `process-x-job yes`, virtual MTAs and pools, DKIM signing, the accounting file, what the forwarder must do, the bounce and relay domain files, the PowerMTA delivery server in Octeth and the management API that shows PowerMTA's queue to staff. A PowerMTA delivery server's setup panel, on the Create page and the Edit page's Connection tab, shows the event URL, the accounting directives, the Vector configuration and the commands that fetch the bounce and relay domain files.
 
-Octeth does not yet bundle a forwarder for the event URL. Any log shipper that reads the accounting file and posts each record as a JSON object keyed by the accounting field names, with the signature header, works.
+The setup panel also shows a ready-made [Vector](https://vector.dev/) configuration that forwards the accounting file to the event URL. <Badge type="tip" text="New in v6.0.11" /> The same file ships as `_dockerfiles/examples/vector-powermta.yaml`. Any other log shipper that reads the accounting file and posts each record as a JSON object keyed by the accounting field names, with the signature header, also works.
 
 #### Legacy: the Logstash pipeline
 
 Installs set up before v6.0.11 may run the Logstash pipeline below, which posts PowerMTA bounces to `/system/bounce_webhook?type=pmta`, and a shipper that posts `f` records to the `process_pmta_log_file` API command (see [Complaint Processing](./complaint-processing#powermta-integration)). Both keep working. The Logstash pipeline records bounces only: no deliveries, deferrals or complaints.
+
+Both routes are deprecated. <Badge type="warning" text="Changed in v6.0.11" /> They keep accepting records, and Octeth logs a warning naming the replacement at most once an hour for each route that receives records: `/system/bounce_webhook?type=pmta`, `/system/bounce_webhook?type=fluentd` and `process_pmta_log_file`. Move to the Vector configuration of [PowerMTA Setup](./powermta#step-6-forward-the-accounting-records-to-octeth) and stop the old route at the same time.
 
 Run one forwarder per PowerMTA server. Each route applies what it receives, so running Logstash or the `process_pmta_log_file` shipper next to the event forwarder counts every bounce or complaint twice. Stop them when the forwarder starts.
 

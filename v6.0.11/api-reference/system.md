@@ -325,6 +325,10 @@ To monitor whether the login pages are reachable from the internet, point an ext
 
 <Badge type="info" text="POST" /> `/api/v1/process_pmta_log_file`
 
+::: warning Deprecated in v6.0.11
+The command keeps working and Octeth logs a warning at most once an hour while it receives records. Forward PowerMTA accounting records to `/system/mta_events/pmta` instead, see [PowerMTA Setup](/v6.0.11/using-octeth/email-deliverability/powermta#step-6-forward-the-accounting-records-to-octeth).
+:::
+
 ::: tip API Usage Notes
 - Authentication required: Admin API Key (via Bearer token)
 - Rate limit: 100 requests per 60 seconds
