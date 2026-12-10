@@ -4249,380 +4249,103 @@ Most production installations should rely on Delivery Servers and use these glob
 
 ## SMS Gateways
 
-SMS Gateways are connections between Octeth and SMS service providers that enable you to send text messages to your subscribers. Each gateway represents a configured account with an SMS provider (like Twilio, Vonage, or other SMS services) that handles the actual message delivery.
+An SMS gateway connects Octeth to one account at an SMS provider. Campaigns and journeys send text messages through it, and the provider posts delivery reports and replies back to it. Octeth does not sell SMS delivery: you sign up with a provider separately and enter that account's credentials in the gateway.
 
-SMS gateways are managed on the staff **Delivery > SMS gateways** screen, see [Managing SMS Gateways in the Staff Area](/v6.0.11/new-user-interface/staff-sms-gateways). The classic admin section forwards there.
+SMS gateways are managed on the staff **Delivery > SMS gateways** screen, see [Managing SMS Gateways in the Staff Area](/v6.0.11/new-user-interface/staff-sms-gateways). That page walks through the create form (the **Gateway**, **Provider settings**, **SMS settings** and **Accounts** cards), the edit sections and the webhook URLs. The classic admin section forwards there.
 
 ::: info Production Setup
-Before you can send SMS campaigns, you need at least one active SMS gateway configured. Each gateway connects to an SMS service provider that you've signed up with separately. Octeth doesn't provide SMS sending - it integrates with your existing SMS provider accounts.
+You need at least one active SMS gateway before you can send SMS campaigns or journey SMS steps.
 :::
 
-### Creating a New SMS Gateway
+### Supported Providers
 
-To create a new gateway, click **Create a new SMS gateway** from the SMS Gateways page. The create form has four cards: **Gateway**, **Provider settings**, **SMS settings** and **Accounts**.
+The **Provider** dropdown lists the connectors installed in `includes/sms_connectors/`. A standard install ships these:
 
-### Basic Settings Tab
+| Provider | Use | Delivery reports | Inbound replies |
+|---|---|---|---|
+| **Infobip** | Production | Yes | Yes |
+| **Xeebi** | Production | Yes | Yes, including STOP handling |
+| **Test Webhook Connector** | Development only | Simulated | Simulated |
+| **Test Mailpit Connector** | Development only | Simulated | Simulated |
 
-This tab configures the fundamental properties of your SMS gateway.
+The provider of a gateway cannot be changed after it is created. To switch providers, create a new gateway.
 
-**Gateway Name**
+For a provider that is not on this list, see [Adding a Custom SMS Connector](#adding-a-custom-sms-connector).
 
-Give your gateway a descriptive name that helps you identify it later. This is especially important if you have multiple gateways configured.
+### Infobip Settings
 
-Examples of good gateway names:
-```
-Twilio - US Numbers
-Vonage - International
-Testing Gateway - Sandbox
-Customer Notifications - Production
-```
+The **Provider settings** card shows these fields when **Infobip** is selected:
 
-::: tip Naming Convention
-Use names that describe the purpose or geographic scope of the gateway. If you have multiple accounts with the same provider, include information that distinguishes them, like "Production" vs "Testing" or regional identifiers like "US" or "Europe".
+| Field | Required | Default | What to enter |
+|---|---|---|---|
+| **API Key** | Yes | | An API key from your Infobip account. Infobip shows API keys in its web interface, under the developer or API key settings. |
+| **Base URL** | Yes | `abc.api.infobip.com` (a placeholder) | Your account's personal API base URL, shown in the Infobip web interface, for example `xxxxx.api.infobip.com`. Enter the host name only, without `https://`. It differs per account and region, so replace the placeholder. |
+| **Default Sender** | No | | The sender ID or phone number used when a message sets none. |
+
+### Xeebi Settings
+
+The **Provider settings** card shows these fields when **Xeebi** is selected:
+
+| Field | Required | Default | What to enter |
+|---|---|---|---|
+| **API Key** | Yes | | Your Xeebi API key, from the Xeebi portal under **ADMIN > Account**. |
+| **Default Sender Number** | No | | The number used when a campaign or journey sets no sender, for example `18005550100`. It must be one of your Xeebi numbers, which Xeebi calls the campaign product type. Leave it empty only if your Xeebi account has a campaign tagged `#API`, otherwise Xeebi refuses messages that carry no sender. |
+| **API Base URL** | No | `https://portal.xeebi.com/api/v1` | Change it only if Xeebi gives you a different API address. It must use `https`. |
+| **Respect Xeebi campaign schedule** | No | Off | Off: messages go out as soon as Octeth sends them, and Octeth's quiet hours are the only timing rule. On: Xeebi holds messages outside the sending schedule set on the Xeebi campaign. |
+
+Octeth sends Xeebi one message per API request. For the callback URLs Xeebi needs, see [Xeebi SMS Gateway](/v6.0.11/using-octeth/sms-gateways/xeebi).
+
+### Development Connectors
+
+The **Test Webhook Connector** and the **Test Mailpit Connector** send nothing to a phone. They exist to test campaigns, journeys and the delivery report pipeline on a development install.
+
+- **Test Webhook Connector** posts each message to the **Webhook URL** you enter, or accepts it without any call when **Simulate only** is on.
+- **Test Mailpit Connector** posts each message to Mailpit as an email, so you can read it in the Mailpit inbox. **Mailpit URL** defaults to `http://oempro_mailpit:8025`, the Mailpit container of the development stack.
+
+Both offer simulator fields: a delivery outcome mix, a delivery report delay, rejected or omitted positions per batch, a rejected share per batch, a failure of the whole call, a simulated cost per part, and override URLs for the delivery report and inbound ingress.
+
+::: danger Not for Production
+Do not use either test connector on a production install. Messages sent through them never reach a phone, and the simulated delivery reports mark them delivered or failed as configured.
 :::
 
-**Gateway Type**
+### Testing the Connection
 
-Select your SMS service provider from the dropdown menu. Available options depend on which SMS provider integrations are installed in your Octeth system.
+Click **Test connection** on the **Provider settings** card to check the credentials with the provider before you save. Nothing is sent. A failed test usually means a wrong API key, a wrong base URL or an inactive provider account.
 
-Common gateway types include:
-- Twilio
-- Vonage (formerly Nexmo)
-- MessageBird
-- Plivo
-- Other supported providers
+### Cost and Delivery Settings
 
-::: warning Cannot Be Changed
-Once you create a gateway and save it, you cannot change the gateway type. If you need to switch providers, you must create a new gateway. Choose carefully when setting up your gateway for the first time.
-:::
+- **Message parts**: a message longer than one SMS is split into parts, and the provider bills each part. A part holds 153 GSM characters, so the default limit of 3 parts allows 459. Raise it only when you need longer messages.
+- **Short link domains**: each domain must point at your Octeth host with a CNAME record, otherwise tracked links in SMS messages do not open.
+- **Allowed countries**: recipients whose number belongs to a country that is not listed are skipped. Leave the field empty to allow every country.
 
-**Gateway Status**
+### Adding a Custom SMS Connector
 
-Set whether this gateway is ready to use:
-- **Active** - The gateway can be used for sending SMS messages
-- **Inactive** - The gateway is disabled and won't be used for sending
+A provider that Octeth does not ship can be added as a connector. The connector is PHP code on your server, so a developer writes it, or you can commission it from Octeth.
 
-::: tip When to Use Inactive
-Set a gateway to Inactive when:
-- You're still testing the configuration and don't want it used yet
-- You need to temporarily disable a provider without deleting the gateway
-- You're migrating to a new provider but want to keep the old one configured as backup
-- You've hit your provider's spending limit and need to pause sending
-:::
+A connector is two files in `includes/sms_connectors/`, named after its type in lowercase, for example `acme`:
 
-**Make this gateway available to all users (Global)**
+1. **`acme.inc.php`** holds a class named `AcmeGateway` (the type with its first letter capitalized, followed by `Gateway`) that extends `SMSGatewayBase` from `includes/classes/sms_gateway_base.inc.php`. It implements the abstract methods:
+   - `send()` sends one message
+   - `validateConfig()` checks the values entered on the **Provider settings** card
+   - `testConnection()` answers the **Test connection** button
+   - `getSenderNumbers()`, `getDeliveryStatus()` and `processWebhook()`
 
-Check this box to make the gateway available to all users in your Octeth installation. Uncheck it to limit the gateway to specific users.
+   To receive delivery reports and replies, also override `parseDeliveryReports()` and `parseInbound()`. `sendBatch()`, `messagesPerRequest()` and `verifyWebhook()` can be overridden when the provider accepts several messages per request or signs its callbacks.
+2. **`acme.meta.json`** describes the connector. It needs `type`, `display_name` and a `version` in `1.0.0` form. Its `configuration_fields` list is what the **Provider settings** card shows: each field has a `name`, a `label` and a `type` (such as `text`, `password` or `boolean`), and can have `required`, `default`, `placeholder` and `description`. An optional `rate_limits` block (`requests_per_second`, `messages_per_request`) sets how fast and in what batch size Octeth calls the provider. A connector whose metadata is missing or invalid does not appear in the dropdown.
 
-**Global vs. User-Specific Gateways:**
+Once both files are in place, the connector appears in the **Provider** dropdown. Use `includes/sms_connectors/xeebi.inc.php` and `xeebi.meta.json` as the reference implementation. The code must run on PHP 5.6, which serves the staff screens and the API, and on PHP 8.4, which runs the SMS workers.
 
-- **Global Gateway** (checkbox checked) - All users can select this gateway when creating SMS campaigns. You don't need to assign specific users. This is useful for shared infrastructure or when all users should have the same SMS sending capabilities.
-
-- **User-Specific Gateway** (checkbox unchecked) - Only assigned users can use this gateway. You must select which users can access it in the User Assignment tab. This is useful when:
-  - Different users have their own SMS provider accounts
-  - You want to control SMS sending access for billing or compliance reasons
-  - You're testing a gateway with a limited group before making it globally available
-  - Different users have different geographic or regulatory requirements
-
-::: warning User Assignment Required
-If you uncheck the global option, you MUST assign at least one user in the User Assignment tab. Non-global gateways with no assigned users cannot be saved.
-:::
-
-### Gateway Configuration Tab
-
-This tab contains settings specific to your chosen SMS provider. The fields that appear here depend on which Gateway Type you selected in the Basic Settings tab.
-
-::: info Dynamic Configuration
-You won't see any fields in this tab until you select a Gateway Type in the Basic Settings tab and move to the Gateway Configuration tab. Each SMS provider requires different credentials and settings.
-:::
-
-**Common Configuration Fields:**
-
-The exact fields vary by provider, but typically include:
-
-**API Key / Account SID**
-Your authentication credentials from the SMS provider. You'll find this in your provider's dashboard, usually under account settings or API credentials.
-
-Example field names:
-- `API Key` (MessageBird, Plivo)
-- `Account SID` (Twilio)
-- `API Key` (Vonage)
-
-**API Secret / Auth Token**
-A second credential that works together with your API key for authentication.
-
-Example field names:
-- `Auth Token` (Twilio)
-- `API Secret` (Vonage, MessageBird)
-- `Auth ID` (Plivo)
-
-**API Base URL** (some providers)
-The web address where Octeth connects to your provider's API. Most providers use a standard URL that's pre-filled, but some allow custom endpoints.
-
-::: tip Finding Your Credentials
-To locate your API credentials:
-
-1. Log into your SMS provider's dashboard
-2. Navigate to Settings, Account, or API section
-3. Look for "API Credentials", "API Keys", or "Account Information"
-4. Copy the credentials exactly as shown - they're often case-sensitive
-
-If you can't find your credentials, check your provider's documentation or contact their support team.
-:::
-
-**Testing Your Configuration**
-
-Once you've entered your gateway credentials, click the **TEST CONNECTION** button to verify that Octeth can successfully connect to your SMS provider.
-
-The test will:
-- Verify your credentials are correct
-- Check that your account is active
-- Confirm Octeth can communicate with the provider's API
-- Report any connection issues or authentication errors
-
-::: warning Test Before Saving
-Always test your connection before clicking CREATE. If the test fails, double-check your credentials and account status with your SMS provider. A successful test doesn't send any actual SMS messages - it only verifies the connection.
-:::
-
-### SMS Settings Tab
-
-This tab configures how SMS messages are sent through this gateway.
-
-**Sender Numbers**
-
-Enter the phone numbers you've registered with your SMS provider that will appear as the "from" number when recipients receive your messages. Enter one phone number per line.
-
-Format requirements:
-- Include the country code
-- Start with a `+` symbol
-- No spaces, dashes, or parentheses
-
-Examples:
-```
-+12125551234
-+442071234567
-+61291234567
-```
-
-::: tip Sender Number Registration
-Most SMS providers require you to register or purchase phone numbers before you can use them as sender IDs. You cannot use random numbers - they must be provisioned through your SMS provider's platform.
-
-Some providers also support alphanumeric sender IDs (like "MyCompany") in certain countries. Check with your provider for availability and registration requirements.
-:::
-
-**Message Concatenation Limit**
-
-SMS messages have a character limit (typically 160 characters for standard text). When your message exceeds this limit, it must be split into multiple parts that are reassembled by the recipient's phone.
-
-This setting controls how many message parts can be combined for a single long message. Value must be between 1 and 10, with a default of 3.
-
-Examples:
-- `1` - Messages limited to 160 characters (single part only)
-- `3` - Messages can be up to ~480 characters (three parts) - **Default**
-- `5` - Messages can be up to ~800 characters (five parts)
-- `10` - Messages can be up to ~1,600 characters (ten parts)
-
-::: warning Cost Considerations
-Each message part is billed separately by your SMS provider. A 3-part message costs 3× as much as a single message. Higher concatenation limits give you more flexibility but can significantly increase costs if users create very long messages.
-
-Most SMS campaigns work well with the default limit of 3 parts. Only increase this if you have a specific need for longer messages and understand the cost implications.
-:::
-
-**Default Sender Number**
-
-Select which sender number should be used by default when users create SMS campaigns with this gateway. This field is only populated after you've added sender numbers in the field above.
-
-::: tip
-Leave this empty if you want users to choose the sender number each time they create a campaign, or select a default to simplify campaign creation.
-:::
-
-**URL Shortening Domains**
-
-Optional: Enter custom domains to use for shortening links in SMS messages. Enter one domain per line.
-
-You can enter:
-- Just the domain name: `short.link`
-- Full URL with http: `http://s.link`
-- Full URL with https: `https://short.link`
-
-If you enter just a domain name, it will automatically use `https://`.
-
-Examples:
-```
-txt.company.com
-go.mybrand.com
-https://link.example.com
-```
-
-::: warning DNS Configuration Required
-Each domain you list here MUST point to your Octeth installation using a CNAME DNS record. If the domain isn't configured correctly, your shortened links won't work and recipients will see errors when they click them.
-
-To set up a shortening domain:
-1. Create a CNAME record pointing to your main Octeth domain
-2. Test that the domain resolves to your Octeth installation
-3. Add the domain to this field
-4. Verify link shortening works by sending a test SMS
-:::
-
-::: info Why Use Custom Domains?
-Custom shortening domains provide:
-- **Brand recognition** - Recipients see your domain instead of a generic link shortener
-- **Trust** - Links from your own domain are less likely to be flagged as spam
-- **Analytics** - Track click-through rates on your branded domain
-- **Compliance** - Some industries require branded links for regulatory reasons
-
-You can leave this field empty to use Octeth's default link shortening, or skip link shortening entirely.
-:::
-
-**Country Restrictions**
-
-Optional: Limit which countries can receive SMS messages through this gateway. Enter two-letter ISO country codes (one per line). Leave empty to allow all countries.
-
-Examples:
-```
-US
-CA
-GB
-AU
-DE
-```
-
-::: tip Finding Country Codes
-Country codes use the ISO 3166-1 alpha-2 standard. Find codes at:
-- [Wikipedia - ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2)
-- Your SMS provider's documentation
-- Google "ISO country code" + country name
-
-Common codes: US (United States), GB (United Kingdom), CA (Canada), AU (Australia), DE (Germany), FR (France), JP (Japan), CN (China)
-:::
-
-**When to Use Country Restrictions:**
-
-- **Compliance requirements** - Some industries can only send to specific countries
-- **Provider limitations** - Your SMS provider may only support certain countries
-- **Cost control** - Block expensive international destinations
-- **Geographic targeting** - Restrict campaigns to your service area
-- **Regulatory requirements** - GDPR, TCPA, or other regulations may limit where you can send
-
-::: warning Effect on Campaigns
-If a recipient's phone number is from a restricted country, they will be skipped during campaign sending. Octeth will log these skips so you can review them later. Make sure your country restrictions align with your subscriber base to avoid accidentally blocking legitimate recipients.
-:::
-
-### User Assignment Tab
-
-This tab only appears and is only required if you unchecked "Make this gateway available to all users (Global)" in the Basic Settings tab.
-
-**Assign Users**
-
-Select which users should have access to this gateway. Only checked users will be able to:
-- Select this gateway when creating SMS campaigns
-- View this gateway in their available SMS gateway list
-- Send messages through this provider
-
-The user list shows:
-- **Company Name** (in bold, if provided)
-- **Full Name** (First and Last name)
-- **Email Address**
-
-::: tip Selecting Multiple Users
-- Click **Select All Users** to quickly assign the gateway to everyone
-- Individually check boxes to select specific users
-- Use the search or scroll through the list for large user bases
-:::
-
-**When User Assignment is Required:**
-
-You MUST assign at least one user if the gateway is not global. The system will prevent you from saving if:
-- The gateway is set to non-global (user-specific)
-- No users are selected in this tab
-
-**Managing User Access:**
-
-::: info User Assignment Best Practices
-- **Department-based assignment** - Create separate gateways for different departments (Sales, Support, Marketing)
-- **Billing separation** - Assign gateways by who pays for SMS credits
-- **Regional assignment** - Assign based on geographic responsibility
-- **Testing vs. Production** - Limit test gateway access to technical users only
-
-You can always edit the user assignment later without affecting the gateway's other settings.
-:::
-
-### Saving Your Gateway
-
-Once you've configured all the required settings:
-
-1. Review each tab to ensure all required fields are filled
-2. Test the connection in the Gateway Configuration tab
-3. Click **CREATE** at the bottom of the page
-
-If validation fails, you'll see error messages indicating which fields need attention. Common errors:
-- Missing required credentials in Gateway Configuration
-- Invalid phone number format in Sender Numbers
-- Invalid country codes in Country Restrictions
-- No users assigned for a non-global gateway
-
-::: tip
-The gateway will be saved with the status you selected (Active or Inactive). You can always edit these settings later by clicking the gateway name from the SMS Gateways list.
-:::
-
-### Managing Existing Gateways
-
-The SMS Gateways list page shows all configured gateways with their key information:
-
-**Gateway Information Displayed:**
-- **Gateway Name** - The name you assigned
-- **Type** - The SMS provider (Twilio, Vonage, etc.)
-- **Status** - Active (green checkmark) or Inactive (gray X)
-- **Scope** - Global (blue globe icon) or User-specific (gray user icon)
-- **Users** - Number of assigned users (N/A for global gateways)
-- **Sender Numbers** - Preview of configured phone numbers
-
-**Actions You Can Take:**
-- **Edit** - Click the gateway name or the Edit link to modify settings
-- **Delete** - Select one or more gateways and click Delete to remove them
-
-::: warning Deleting Active Gateways
-If you delete a gateway that's currently being used in active SMS campaigns, those campaigns may fail to send. Make sure to:
-1. Check if any campaigns are using the gateway
-2. Reassign campaigns to a different gateway before deleting
-3. Set the gateway to Inactive first and monitor for issues before deleting permanently
+::: warning Keeping a Custom Connector Across Upgrades
+An upgrade copies the release's files over the install without deleting extra files, so a connector you added stays in place, and the upgrade log lists it as a file the release does not ship. A release that ships a connector with the same file name replaces yours, so give a custom connector a type name of its own. Keep a copy of both files outside the install, and test the connector after every upgrade.
 :::
 
 ### Best Practices
 
-**Gateway Organization:**
-- Use clear, descriptive names that indicate purpose and provider
-- Set up at least one backup gateway for redundancy
-- Keep test and production gateways separate
-- Document which gateway is used for which purpose
-
-**Security:**
-- Keep API credentials confidential - never share them publicly
-- Rotate API keys periodically following your provider's recommendations
-- Use Inactive status instead of deleting when temporarily disabling
-- Review user assignments regularly for non-global gateways
-
-**Cost Management:**
-- Monitor message concatenation limits to control costs
-- Use country restrictions to prevent sending to expensive destinations
-- Review SMS provider bills regularly and compare with Octeth send logs
-- Set spending limits with your SMS provider to prevent unexpected charges
-
-**Reliability:**
-- Always test connections before making a gateway active
-- Configure multiple gateways for failover capability
-- Monitor gateway performance and delivery rates
-- Keep your provider account in good standing (paid balance, verified identity)
-
-::: info Multiple Gateway Strategy
-Many production deployments configure:
-1. **Primary Gateway** - Your main SMS provider for production sending
-2. **Secondary Gateway** - A backup provider in case the primary has issues
-3. **Testing Gateway** - Sandbox or development account for testing campaigns
-4. **Regional Gateways** - Specialized providers for specific countries or regions
-
-This approach provides redundancy and allows you to optimize costs and delivery rates by geographic region.
-:::
+- Name gateways by provider and purpose, for example `Xeebi - US marketing` or `Infobip - Transactional`.
+- Keep test and production gateways separate, and set a gateway to **Inactive** instead of deleting it when you pause it.
+- Keep API keys confidential and rotate them as your provider recommends.
+- Set spending limits with your provider, and compare its bills with Octeth's send logs.
+- Configure a second gateway on another provider account if you need a fallback.
 
 ## Delivery Routes
 

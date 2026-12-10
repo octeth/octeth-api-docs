@@ -1206,7 +1206,7 @@ curl -X POST https://example.com/api.php \
       "UserID": 42,
       "Username": "acme",
       "CampaignName": "Spring sale",
-      "GatewayName": "Twilio",
+      "GatewayName": "Xeebi",
       "Status": "Sending",
       "StatusReason": "",
       "TotalAudience": 12000,
@@ -1225,7 +1225,7 @@ curl -X POST https://example.com/api.php \
   "Page": 1,
   "RecordsPerPage": 50,
   "Gateways": [
-    {"GatewayID": 3, "GatewayName": "Twilio"}
+    {"GatewayID": 3, "GatewayName": "Xeebi"}
   ]
 }
 ```
