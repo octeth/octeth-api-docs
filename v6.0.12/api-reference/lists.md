@@ -238,11 +238,11 @@ curl -X POST https://example.com/api.php \
 | HideInSubscriberArea                            | String  | No       | Hide list in subscriber area: "true" or "false"              |
 | SendServiceIntegrationFailedNotification        | String  | No       | Send integration failure notifications: "true" or "false"    |
 | SendActivityNotification                        | String  | No       | Send activity notifications: "true" or "false"               |
-| SubscriptionConfirmationPendingPageURL          | String  | No       | URL for confirmation pending page                            |
-| SubscriptionConfirmedPageURL                    | String  | No       | URL for subscription confirmed page                          |
-| SubscriptionErrorPageURL                        | String  | No       | URL for subscription error page                              |
-| UnsubscriptionConfirmedPageURL                  | String  | No       | URL for unsubscription confirmed page                        |
-| UnsubscriptionErrorPageURL                      | String  | No       | URL for unsubscription error page                            |
+| SubscriptionConfirmationPendingPageURL          | String  | No       | URL for confirmation pending page. Empty, or an absolute http or https URL |
+| SubscriptionConfirmedPageURL                    | String  | No       | URL for subscription confirmed page. Empty, or an absolute http or https URL |
+| SubscriptionErrorPageURL                        | String  | No       | URL for subscription error page. Empty, or an absolute http or https URL |
+| UnsubscriptionConfirmedPageURL                  | String  | No       | URL for unsubscription confirmed page. Empty, or an absolute http or https URL |
+| UnsubscriptionErrorPageURL                      | String  | No       | URL for unsubscription error page. Empty, or an absolute http or https URL |
 | ReqByEmailSearchToAddress                       | String  | No       | Email address for subscription by email requests             |
 | ReqByEmailSubscriptionCommand                   | String  | No       | Command word for email subscription requests                 |
 | ReqByEmailUnsubscriptionCommand                 | String  | No       | Command word for email unsubscription requests               |
@@ -323,6 +323,11 @@ curl -X POST https://example.com/api.php \
 25: SenderEmailAddress is on the administrator's forbidden From addresses list. The list is not changed. Sending back the address the list already stores is not refused. Added in v6.0.2
 26: Invalid PublicSubscribeTurnstile value (use true or false), or the database migration that adds it has not run yet. Added in v6.0.10
 27: SenderEmailAddress is at a sender domain that another account holds as an Enabled sender domain, and your account does not hold it with a passing DNS check. The list is not changed. Sending back the address the list already stores is not refused. Added in v6.0.11
+28: Invalid SubscriptionConfirmationPendingPageURL: use an empty value or an absolute http or https URL with no unencoded space, double quote, backslash or angle bracket. The list is not changed. Added in v6.0.12
+29: Invalid SubscriptionConfirmedPageURL, same rule as 28. The list is not changed. Added in v6.0.12
+30: Invalid SubscriptionErrorPageURL, same rule as 28. The list is not changed. Added in v6.0.12
+31: Invalid UnsubscriptionConfirmedPageURL, same rule as 28. The list is not changed. Added in v6.0.12
+32: Invalid UnsubscriptionErrorPageURL, same rule as 28. The list is not changed. Added in v6.0.12
 ```
 
 ::: danger Behavior change (v6.0.0): the behaviour columns are validated

@@ -16,7 +16,9 @@ If this notice is still here when the release ships, there were no observable AP
 
 ## Tier 1: changes that can break an integration
 
-None recorded yet.
+### `list.update` accepts only http and https redirect URLs
+
+[`list.update`](/v6.0.12/api-reference/lists#update-a-list) now checks the five redirect URL parameters: `SubscriptionConfirmationPendingPageURL`, `SubscriptionConfirmedPageURL`, `SubscriptionErrorPageURL`, `UnsubscriptionConfirmedPageURL` and `UnsubscriptionErrorPageURL`. Each must be an empty value, which clears the redirect, or an absolute `http://` or `https://` URL with a host. Any other scheme, a relative path such as `/thanks`, a value without a scheme such as `www.example.com/thanks`, and a value that holds a space, a double quote, a backslash or an angle bracket is refused with `ErrorCode 28` to `32` (one per parameter), and nothing on the list is changed. Encode such characters in the URL (`%20`, `%22`) instead. The list settings screen in the new interface applies the same rule. Redirect URLs stored before v6.0.12 are not changed, but when `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE` is `POST-JSON` the subscription form no longer posts to a stored subscription URL that fails the rule and shows the built-in success or error page instead (octeth/oempro#4770).
 
 ## Tier 2: shape and value changes
 
@@ -24,7 +26,7 @@ None recorded yet.
 
 ## Upgrade checklist
 
-Nothing to check yet.
+- If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
 
 ---
 
