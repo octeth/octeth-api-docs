@@ -1269,7 +1269,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     **Whitelabel: names and links**
 
-    An administrator with full access (not a sub-admin) can override the name, legal name, tagline, trust stats, logos, favicon, colours, support and legal links and mail footer below from the staff area, **Settings > Branding** (see [Branding the New User Interface from the Staff Area](/v6.0.12/new-user-interface/staff-branding)). A value saved there wins over `.oempro_env` until it is reset on that screen, so editing one of these keys has no visible effect on a field the staff area overrides. The section switches (`BRAND_FEATURE_*` except `BRAND_FEATURE_BILLING`) can be overridden there too, under **Features**. The `UI_BRAND_SLUG_*` settings, `BRAND_FEATURE_BILLING`, `UI_MAIL_FROM_ADDRESS` and `UI_MODE` are `.oempro_env` only.
+    An administrator with full access (not a sub-admin) can override the name, legal name, tagline, trust stats, logos, favicon, colours, support and legal links and mail footer below from the staff area, **Settings > Branding** (see [Branding the New User Interface from the Staff Area](/v6.0.12/new-user-interface/staff-branding)). A value saved there wins over `.oempro_env` until it is reset on that screen, so editing one of these keys has no visible effect on a field the staff area overrides. The section switches (`BRAND_FEATURE_*` except `BRAND_FEATURE_BILLING`) can be overridden there too, under **Features**. The `UI_BRAND_SLUG_*` settings, `BRAND_FEATURE_BILLING` and `UI_MODE` are `.oempro_env` only.
 
     ```bash
     UI_BRAND_NAME=Octeth
@@ -1282,7 +1282,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     Leaving a URL or an address empty is correct rather than incomplete: the interface hides the link instead of pointing it somewhere wrong. `UI_BRAND_LEGAL_NAME` falls back to `UI_BRAND_NAME` when empty.
 
-    `UI_BRAND_SUPPORT_EMAIL` is where the in-app support form sends customer requests (from v6.0.5, issue #3316). The form is a page in the new user interface that every "Contact support" link opens while `UI_BRAND_SUPPORT_URL` is empty: the "Account is waiting review" banner, the user menu and the sidebar Support item. Each request arrives with Reply-To set to the customer, so you answer from your own inbox, and carries the account details you would otherwise ask for: user ID, account name and email, reputation level, user group and plan, interface mode and the page the customer came from. The customer gets an email confirming the request arrived, without the text they typed. A customer can send 5 requests an hour, and a message is capped at 5,000 characters. Nothing is stored. The form sends through the `UI_MAIL_*` settings, so under `UI_MAIL_MAILER=log` it tells the customer that outgoing email is not set up and shows this address instead of appearing to succeed. When both `UI_BRAND_SUPPORT_EMAIL` and `UI_BRAND_SUPPORT_URL` are empty, every "Contact support" link and the sidebar Support item are hidden, including the one on the password reset page.
+    `UI_BRAND_SUPPORT_EMAIL` is where the in-app support form sends customer requests (from v6.0.5, issue #3316). The form is a page in the new user interface that every "Contact support" link opens while `UI_BRAND_SUPPORT_URL` is empty: the "Account is waiting review" banner, the user menu and the sidebar Support item. Each request arrives with Reply-To set to the customer, so you answer from your own inbox, and carries the account details you would otherwise ask for: user ID, account name and email, reputation level, user group and plan, interface mode and the page the customer came from. The customer gets an email confirming the request arrived, without the text they typed. A customer can send 5 requests an hour, and a message is capped at 5,000 characters. Nothing is stored. The form sends through the Email delivery settings (from v6.0.12, issue #4782). If the send fails, the customer is told the request could not be sent and keeps the message to try again, and staff see the failure on the Email delivery screen. When both `UI_BRAND_SUPPORT_EMAIL` and `UI_BRAND_SUPPORT_URL` are empty, every "Contact support" link and the sidebar Support item are hidden, including the one on the password reset page.
 
     Quote any value containing a space or a `#`, for example `UI_BRAND_NAME="Acme Mail"` and
     `UI_BRAND_TERMS_URL="https://acmemail.com/legal#terms"`. An unquoted space stops Octeth reading
@@ -1386,32 +1386,17 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
 
     **Outbound mail from the interface**
 
-    ```bash
-    UI_MAIL_MAILER=log                   # 'log' writes messages to the interface's log instead of sending
-    UI_MAIL_HOST=
-    UI_MAIL_PORT=587
-    UI_MAIL_FROM_ADDRESS=
-    UI_MAIL_USERNAME=                    # SMTP AUTH user, empty = no authentication
-    UI_MAIL_PASSWORD=                    # Quote it if it contains a space, a '#' or a quote
-    UI_MAIL_SCHEME=                      # smtp | smtps, empty = chosen by port
-    UI_MAIL_AUTO_TLS=true                # STARTTLS when the relay offers it
-    ```
+    The interface's own transactional mail (signup verification, password reset, the support form and billing notices) is sent through Octeth's **Email delivery** settings, the same send method as every other system email. Set it on the staff **Delivery > Email delivery** screen, see [The Staff Email Delivery Screen](/v6.0.12/new-user-interface/staff-email-delivery). The From address and the default Reply-To are the sender set under **Your profile > System emails**. The From name is the sender name of the staff **Settings > Branding** screen, or the brand name when that is empty. Campaign delivery is not affected.
 
-    Used for the interface's own transactional mail (signup verification, password reset, billing notices), **not** for campaign delivery, which goes through Octeth's send engine as always. Set `UI_MAIL_MAILER=smtp` and fill in the host to send for real.
+    A change on the Email delivery screen applies to the next email: no `.oempro_env` edit and no container restart. The interface signs its requests to Octeth with a value derived from `ADMIN_API_KEY` and `OEMPRO_PASSWORD_SALT`, so both must be set, and after changing either one recreate the interface container: `docker compose up -d --force-recreate oempro_ui`.
 
-    - `UI_MAIL_USERNAME` and `UI_MAIL_PASSWORD` are the SMTP credentials. Every hosted relay needs them: Amazon SES, Postmark, SendGrid, Mailgun, Microsoft 365 and Gmail all require SMTP authentication. Leave both empty for a relay that authorises this server by IP address, and no authentication is attempted. Quote the password if it contains a space, a `#` or a quote, for example `UI_MAIL_PASSWORD="p#ss word"`, with one pair of quotes. It is written into `ui/.env` (owner `root:www-data`, mode `0640`), the file that already holds the MySQL password.
-    - `UI_MAIL_SCHEME` is `smtp` (a plain connection, upgraded with STARTTLS when the relay offers it) or `smtps` (implicit TLS). Empty chooses by port: implicit TLS on 465, STARTTLS otherwise, so the two standard ports work without setting it. Port 465 uses implicit TLS even with `smtp`, so the only reason to set this is `smtps` for a relay that expects implicit TLS on another port. Any other value is ignored with a warning in the interface container's log.
-    - `UI_MAIL_AUTO_TLS` upgrades a plain connection with STARTTLS. Leave it `true`. Set it to `false` only for a relay whose TLS is broken, because the password then crosses the network unencrypted. Any value other than `true` or `false` (also accepted: `1`/`0`, `yes`/`no`, `on`/`off`) is treated as `true`, with a warning.
+    A send method that fails does not produce an error page. At signup the account is created and the visitor is told the verification email could not be sent and to contact support. At password reset the visitor sees the usual "sent" screen, so the page does not reveal which addresses have accounts. Each failure is logged at `error` level in the interface's log and shown to staff at the top of the Email delivery screen until an email goes through again.
 
-    `UI_MAIL_USERNAME`, `UI_MAIL_PASSWORD` and `UI_MAIL_SCHEME` are written to the interface's configuration only when set, so an install that leaves them empty runs exactly as before.
+    Self-signup also needs Octeth's own **Let visitors create an account** switch, on the staff **Settings > Sign-up** screen. A new account is enabled only by the link in its welcome email, so check the Email delivery send method with a test email before you turn signup on.
 
-    ::: warning Signup is offered only while the mailer delivers
-    A self-signup account is created disabled and is enabled only by the verification link in its welcome email. Under `UI_MAIL_MAILER=log` that email is written to the interface's log and never delivered, so from v6.0.1 the interface offers signup only while the mailer is one that sends for real: `smtp`, `sendmail`, `ses`, `postmark` or `resend`. Of those, `smtp` is the one the `UI_MAIL_*` settings above configure. Under `log`, the default, or any other value such as `array` or `failover`, the "Create an account" link is hidden and `/user/register` shows a "Signup is not available" message and creates no account. Octeth's own **Let visitors create an account** switch, on the staff **Settings > Sign-up** screen, must be on as well. Password reset emails are likewise only written to the log under `log`.
+    ::: warning UI_MAIL_* settings are no longer used
+    From v6.0.12 (issue #4782) the `UI_MAIL_MAILER`, `UI_MAIL_HOST`, `UI_MAIL_PORT`, `UI_MAIL_FROM_ADDRESS`, `UI_MAIL_USERNAME`, `UI_MAIL_PASSWORD`, `UI_MAIL_SCHEME` and `UI_MAIL_AUTO_TLS` settings are ignored. When one is still set, the interface container prints a warning naming it at start. Remove them from `.oempro_env`, and check that the Email delivery screen sends with a test email, because interface mail that went to a separate relay now goes through the Email delivery send method. The sender address of interface mail changes from `UI_MAIL_FROM_ADDRESS` to the System emails sender address.
     :::
-
-    A mail server that rejects a message no longer produces an error page. At signup the account is created and the visitor is told the verification email could not be sent and to contact support. At password reset the visitor sees the usual "sent" screen, so the page does not reveal which addresses have accounts. Both failures are logged at `error` level in the interface's log.
-
-    Changed in v6.0.1 (issue #2852): `UI_MAIL_USERNAME`, `UI_MAIL_PASSWORD`, `UI_MAIL_SCHEME` and `UI_MAIL_AUTO_TLS` were added, and signup is offered only while the mailer delivers.
 
     **Google sign-in and sign-up**
 

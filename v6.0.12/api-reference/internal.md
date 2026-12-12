@@ -586,3 +586,49 @@ curl -X POST https://example.com/api.php \
 ```
 
 :::
+
+## Send a System Email of the New User Interface <Badge type="tip" text="New in v6.0.12" />
+
+<Badge type="info" text="POST" /> `/api.php` (legacy)
+
+Sends one email of the new user interface (password reset, signup verification, a support request, a billing notice or the Email delivery screen's test email) through the install's Email delivery settings. The From address is the System emails sender address, and the Reply-To defaults to the System emails reply-to address. The new user interface's mailer is the only caller. See [The Staff Email Delivery Screen](../new-user-interface/staff-email-delivery).
+
+::: tip API Usage Notes
+- Authentication required: the `X-Octeth-Signature` header that every `internal.*` command needs
+- Only the new user interface's own container may call it. A call from any other address is refused with error 3.
+- One recipient per call
+- Legacy endpoint access via `/api.php` only (no v1 REST alias configured)
+:::
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `internal.systemmail.send` |
+| Payload | String | Yes | A JSON object with `To` (one email address), `Subject`, and `HTMLContent` or `PlainContent`, and optionally `ToName`, `FromName`, `ReplyTo` (one email address) and `ReplyToName`. Header values are single lines of at most 998 bytes, and each content part is at most 1 MB |
+
+::: code-group
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 2,
+  "ErrorText": "SMTP Error: 535 5.7.8 Authentication credentials invalid"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: Payload missing or not valid. ErrorText says which field
+2: The send method refused the email. ErrorText carries its answer, with addresses and links removed
+3: Not called from the new user interface
+```
+
+:::

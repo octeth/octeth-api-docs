@@ -1,6 +1,6 @@
 # The Staff Email Delivery Screen
 
-The **Email delivery** screen of the staff **Delivery** group holds the sending settings of the whole installation: how email leaves Octeth when a user group has no delivery server of its own, where bounces and complaints go, the headers Octeth adds, the seed list and the other install-wide delivery settings. It replaces the classic admin **Settings > Email Delivery** page.
+The **Email delivery** screen of the staff **Delivery** group holds the sending settings of the whole installation: how email leaves Octeth when a user group has no delivery server of its own, where bounces and complaints go, the headers Octeth adds, the seed list and the other install-wide delivery settings. It replaces the classic admin **Settings > Email Delivery** page. The new interface sends its own emails with these settings too.
 
 | Screen | Path on a default install | Permission |
 |---|---|---|
@@ -53,7 +53,11 @@ Click **Save send method**. Saving does not test the connection.
 
 ### Test email
 
-**Send test email** sends a test email with the saved settings to the alert recipient of the system settings, the address set on the staff [profile](./staff-profile) screen. Save your changes first: unsaved changes are not tested. If the mail server refuses the email, its answer is shown. Sending a test needs the **Delivery servers** privilege as well.
+**Send test email** sends a test email to the alert recipient of the system settings, the address set on the staff [profile](./staff-profile) screen, the same way the interface sends its password reset, signup, support and billing emails. Save your changes first: unsaved changes are not tested. If the send method fails, its answer is shown. Sending a test needs the **Delivery servers** privilege as well.
+
+### When interface emails fail
+
+The interface sends its own emails (password reset, signup verification, support requests and billing notices) with the send method on this screen. When one of them could not be sent, a red notice at the top of the screen shows when and why. It stays until an email goes through again, for example a test email after you fix the send method. The customer who triggered the email is not shown the error.
 
 ## Bounces
 

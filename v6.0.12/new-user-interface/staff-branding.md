@@ -70,7 +70,7 @@ The interface sends a few emails itself: welcome, password reset and billing not
 - **Sender name**: the From name of those emails. Empty uses the brand name, so changing the **Name** above also changes the sender name unless you set one here.
 - **Footer note**: one line after the copyright at the bottom of those emails.
 
-The sender address stays the `UI_MAIL_FROM_ADDRESS` setting in `.oempro_env`.
+The sender address is the one under **Your profile > System emails**, see [Your Profile](./staff-profile#system-emails).
 
 ## Subscriber pages
 

@@ -211,32 +211,13 @@ gateways** screen only.
 
 ## Outbound email from the interface
 
-These control the interface's own transactional messages, such as password resets and
-billing notices. They have nothing to do with your customers' campaigns, which continue to go
-through Octeth's sending engine.
+The interface's own transactional messages, such as password resets, signup verification, support requests and billing notices, are sent through Octeth's Email delivery settings, set on the staff [Email delivery](./staff-email-delivery) screen. There is no setting for them in `.oempro_env`. Your customers' campaigns continue to go through Octeth's sending engine.
 
-| Setting | Default | What it does |
-|---|---|---|
-| `UI_MAIL_MAILER` | `log` | `log` writes messages to the interface's log instead of sending them. `smtp` sends them for real, and is the setting that lets customers sign up themselves. |
-| `UI_MAIL_HOST` | Empty | The mail server to send through, when the mailer is `smtp`. |
-| `UI_MAIL_PORT` | `587` | The port on that server. |
-| `UI_MAIL_FROM_ADDRESS` | `no-reply@localhost` | The address these messages come from. |
-| `UI_MAIL_USERNAME` | Empty | The username for signing in to the mail server. Empty means no sign-in is attempted. |
-| `UI_MAIL_PASSWORD` | Empty | The password for that username. Put it in double quotes if it contains a space, a `#` or a quote. |
-| `UI_MAIL_SCHEME` | Empty | Leave empty: port 465 then uses a direct encrypted connection and any other port a plain one upgraded to encryption. Set `smtps` only for a mail server that expects a direct encrypted connection on a port other than 465. |
-| `UI_MAIL_AUTO_TLS` | `true` | Upgrades a plain connection to an encrypted one when the server offers it. Leave it on. |
+The sender address is the one under **Your profile > System emails**. The sender name is the one on the staff [Branding](./staff-branding) screen, or the brand name.
 
 ::: warning
-The default of `log` means no message is ever delivered. That is the safe default for an install with no mail server configured, but it means password resets do not arrive, and it switches self-signup off: the "Create an account" link is hidden and the signup page says signup is not available, because a new account could never receive the email that activates it. Set this to `smtp`, fill in the host, and for any hosted mail service (Amazon SES, Postmark, SendGrid, Mailgun, Microsoft 365, Gmail) the username and password, before you let real customers sign up or sign in.
+From v6.0.12 the `UI_MAIL_*` settings are ignored. If your `.oempro_env` still has them, the interface container prints a warning for each at start. Remove them, then send a test email from the Email delivery screen.
 :::
-
-::: danger
-Turn `UI_MAIL_AUTO_TLS` off only for a mail server whose encryption is broken, and only for as long as it takes to fix it. With it off, the password is sent unencrypted.
-:::
-
-If the mail server rejects a message, the interface logs the error. A customer signing up is told the verification email could not be sent and to contact support. A customer asking for a password reset sees the usual "sent" screen.
-
-The sender name is your `UI_BRAND_NAME`, so there is no separate setting for it.
 
 ## Drag-and-drop email builder
 

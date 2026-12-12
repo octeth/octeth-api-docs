@@ -196,26 +196,17 @@ The webhook is not arriving.
 
 ## Password reset emails never arrive
 
-**The interface writes its emails to a log by default rather than sending them.** Set a real mail server:
+**The interface sends its emails through Octeth's Email delivery settings.** Open the staff **Delivery > Email delivery** screen. If the last email the interface tried to send failed, a red notice at the top of the screen names the error. Fix the send method, then click **Send test email**: the notice goes away once an email is sent.
 
-```ini
-UI_MAIL_MAILER=smtp
-UI_MAIL_HOST=email-smtp.eu-west-1.amazonaws.com
-UI_MAIL_PORT=587
-UI_MAIL_USERNAME=AKIAEXAMPLE
-UI_MAIL_PASSWORD="your smtp password"
-UI_MAIL_FROM_ADDRESS=no-reply@acmemail.com
-```
+The Octeth containers ship no sendmail, so **PHP mail()** never delivers. Choose SMTP, Postmark or another method.
 
-Every hosted mail service needs `UI_MAIL_USERNAME` and `UI_MAIL_PASSWORD`. Leave them empty only for a mail server that accepts this server by its IP address. Port 587 and port 465 both work without setting `UI_MAIL_SCHEME`.
+If the screen shows no failure and the emails still do not arrive, look in the interface's log for `Password reset: the reset email could not be sent`. The person asking for the reset sees the usual "sent" screen either way, on purpose, so the page never reveals which addresses have accounts.
 
-Then run `docker compose up -d --force-recreate oempro_ui`.
-
-If a mail server is set and the emails still do not arrive, look in the interface's log for `Password reset: the reset email could not be sent`. The line names the error the mail server returned. The person asking for the reset still sees the usual "sent" screen, on purpose, so the page never reveals which addresses have accounts.
+If the log says the interface has no internal signature, `ADMIN_API_KEY` or `OEMPRO_PASSWORD_SALT` is empty in `.oempro_env`. Set both, then run `docker compose up -d --force-recreate oempro_ui`.
 
 ## The signup link is missing, or the signup page says signup is not available
 
-**Self-signup needs a working mail server.** A new account is enabled only by the link in its welcome email, so the interface offers signup only while `UI_MAIL_MAILER` sends for real (`smtp`, `sendmail`, `ses`, `postmark` or `resend`). Under `log`, the default, or any other value, it does not offer signup at all. Set up mail as described in [Password reset emails never arrive](#password-reset-emails-never-arrive).
+**Self-signup needs working email.** A new account is enabled only by the link in its welcome email, which is sent through the Email delivery settings. Check them as described in [Password reset emails never arrive](#password-reset-emails-never-arrive).
 
 If mail is set up, check that **Let visitors create an account** is switched on in the staff area under **Settings > Sign-up**, see [Staff Sign-up](./staff-signup). The interface reads that setting every minute, so no restart is needed.
 

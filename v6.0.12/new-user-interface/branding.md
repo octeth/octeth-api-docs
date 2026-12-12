@@ -222,7 +222,6 @@ notices. These are separate from your customers' campaigns, which continue to go
 Octeth's sending engine as always.
 
 ```ini
-UI_MAIL_FROM_ADDRESS=no-reply@acmemail.com
 UI_BRAND_MAIL_FOOTER="Sent from app.acmemail.com."
 ```
 
@@ -230,11 +229,9 @@ The sender name on these emails is your `UI_BRAND_NAME`. An administrator with f
 set a separate sender name on the staff **Settings > Branding** screen, see
 [Branding the New User Interface from the Staff Area](./staff-branding).
 
-::: warning
-By default these emails are written to a log file rather than sent. See
-[Outbound email](./configuration-reference#outbound-email-from-the-interface) in the
-configuration reference for how to point them at a real mail server.
-:::
+The sender address of these emails is the one under **Your profile > System emails** in the
+staff area, and they are sent through the staff [Email delivery](./staff-email-delivery)
+settings.
 
 ## What your customers can brand themselves
 
