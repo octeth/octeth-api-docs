@@ -1575,6 +1575,7 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     SMS_EVENTS_BATCH_SIZE=1000                    # Events flushed to ClickHouse per batch. Clamped 1 to 50000
     SMS_EVENTS_FLUSH_SECONDS=2                    # Seconds before a partial event batch is flushed anyway. Minimum 1
     SMS_EVENTS_MAX_RETRIES=5                      # Retries before an event batch is dead-lettered. Minimum 1
+    SMS_QUEUE_MAX_ATTEMPTS=10                     # Failed attempts an inbound reply or delivery report message gets. Minimum 1
     SMS_DLR_MATCH_MAX_ATTEMPTS=20                 # Attempts to match a delivery report to its message. Minimum 1
     SMS_DLR_RETRY_TTL_SECONDS=30                  # Seconds an unmatched delivery report waits between attempts. Minimum 1
     SMS_DLR_BATCH_SIZE=200                        # Delivery report callbacks settled per batch. Clamped 1 to 5000
@@ -1606,6 +1607,8 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     `SMS_EVENTS_BATCH_SIZE` and `SMS_EVENTS_FLUSH_SECONDS` govern how SMS events reach ClickHouse. The worker flushes when it has this many events, or when a partial batch has waited this many seconds, whichever comes first. Larger batches and a longer linger mean fewer, more efficient ClickHouse inserts and a longer delay before events appear in reporting. Smaller values do the reverse.
 
     `SMS_EVENTS_MAX_RETRIES` is how many times an event batch is retried before it is dead-lettered rather than dropped. Raising it makes the worker more patient with a ClickHouse outage at the cost of holding the batch longer.
+
+    `SMS_QUEUE_MAX_ATTEMPTS` is how many times an inbound reply or a delivery report message is tried after it fails, before the worker stops retrying it. An inbound reply whose processing fails with an error this many times is marked failed. One that fails because the database could not be read or written is released from the queue and left pending, and the inbound processor's once-a-minute sweep keeps trying it, so an opt-out is delayed rather than lost. A delivery report message that cannot be settled is retried through the `sms_delivery_reports_retry` queue, `SMS_DLR_RETRY_TTL_SECONDS` apart, and after the last attempt it is moved to the `sms_delivery_reports_dead` queue, where it stays for inspection. Valid reports that arrived in the same batch are settled straight away. Raising the value makes the workers more patient with a database fault at the cost of retrying a broken message for longer.
 
     `SMS_DLR_MATCH_MAX_ATTEMPTS` is how many times an unmatched delivery report is retried before it is given up on. A fast gateway can report delivery before the sender has finished recording the gateway's message ID, so an unmatched report is retried rather than discarded. With the default spacing below this covers roughly ten minutes. Raise it only if your gateway is known to report against messages you have not yet recorded for longer than that.
 
