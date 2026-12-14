@@ -26,7 +26,7 @@ A signed inbound webhook call (`/system/webhook` with `code`, `token` and `verif
 
 ### Inbound webhooks and subscribe-by-email requests are rate limited
 
-Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer HTTP 429 with a `Retry-After` header once a budget is used up in a ten-minute window: 3,000 accepted requests per webhook, per client address and per client address and list, and 20 requests per client address with an unknown key or a token that does not decrypt. A refused request queues nothing. Subscribe-by-email requests are limited to 100 per list and 3 per sender and list in ten minutes; a request over a budget subscribes nobody. Operators set the budgets with the `WEBHOOK_INCOMING_RATE_LIMIT_*` and `SUBSCRIBE_BY_EMAIL_RATE_LIMIT_*` settings. New inbound webhooks also get a randomly generated key in the same dashed format, and existing keys keep working (octeth/oempro#4455).
+Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer HTTP 429 with a `Retry-After` header once a budget is used up in a ten-minute window: 3,000 accepted requests per webhook, per client address and per client address and list, and 20 requests per client address with an unknown key or a token that does not decrypt. A refused request queues nothing. Subscribe-by-email requests are limited to 100 per list and 3 per sender and list in ten minutes; a request over a budget subscribes nobody. Operators set the budgets with the `WEBHOOK_INCOMING_RATE_LIMIT_*` and `SUBSCRIBE_BY_EMAIL_RATE_LIMIT_*` settings. New inbound webhooks also get a randomly generated key in the same dashed format, and existing keys keep working (octeth/oempro#4455). Keys created before v6.0.12 were derived from predictable inputs, so v6.0.12 adds [`user.webhook.regeneratekey`](/v6.0.12/api-reference/user-webhooks#regenerate-a-webhook-key) and a **Regenerate key** button on the webhook's settings in the new interface. Both replace a webhook's key and keep its settings and statistics, and the old URL stops working at once (octeth/oempro#4791).
 
 ## Tier 2: shape and value changes
 
@@ -36,6 +36,7 @@ None recorded yet.
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
 - If you push bulk syncs through an inbound webhook, retry on HTTP 429 after `Retry-After` seconds, or ask your operator to raise `WEBHOOK_INCOMING_RATE_LIMIT_PER_WEBHOOK`.
+- Regenerate the keys of inbound webhooks created before v6.0.12, starting with `Unsubscription` webhooks and those with `UnsubscribeAll` turned on, then update each integration with the new URL or secret key.
 - If you call inbound webhooks with a signed payload, set `check_time` to the current Unix time when you sign the call and keep the sending host's clock synced (NTP). A clock that runs more than 60 seconds fast now gets `StatusCode 502`.
 
 ---

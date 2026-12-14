@@ -4,7 +4,7 @@ layout: doc
 
 # User Webhook API Documentation
 
-User-area webhook management endpoints for creating, listing, retrieving, updating, deleting, and inspecting the activity of inbound subscription/unsubscription webhooks owned by the authenticated user.
+User-area webhook management endpoints for creating, listing, retrieving, updating, deleting, regenerating the key of, and inspecting the activity of inbound subscription/unsubscription webhooks owned by the authenticated user.
 
 These webhooks are the user-owned, list-bound webhooks managed on the new interface's **API & webhooks** screen. They are distinct from the email-gateway webhooks managed under the `emailgateway.*webhook*` endpoints. Each webhook is bound to a single subscriber list and is triggered (externally) via its auto-generated `HashedID` to add or remove a subscriber on either a `Subscription` or `Unsubscription` event.
 
@@ -349,6 +349,79 @@ curl -X DELETE "https://example.com/api/v1/user.webhook?APIKey=your-api-key&Webh
 ```txt [Error Codes]
 1: Missing WebhookID parameter
 2: Webhook not found (also returned when the webhook exists but is owned by another user)
+```
+
+:::
+
+## Regenerate a Webhook Key
+
+<Badge type="info" text="POST" /> `/api/v1/user.webhook.regeneratekey`
+
+::: tip API Usage Notes
+- Authentication required: User API Key
+- Required permissions: `User.Update`
+- Rate limit: 10 requests per 60 seconds
+- Legacy endpoint access via `/api.php` is also supported
+- Available since v6.0.12
+:::
+
+Replaces the webhook's `HashedID` with a new randomly generated key in the same dashed format. The old key stops working immediately on both URL forms: the simple form's `key` (the MD5 of `HashedID`) and the secured form's encryption key. Any integration still using the old URL or secret key starts receiving errors, so update each one with the new values. The webhook's ID, name, list, event, options and statistics are kept.
+
+Keys of webhooks created before v6.0.12 were derived from predictable inputs. Regenerate them, starting with `Unsubscription` webhooks and webhooks with `UnsubscribeAll` turned on. The **Regenerate key** button on the webhook's settings in the new interface does the same.
+
+**Request Body Parameters:**
+
+| Parameter | Type    | Required | Description                                                                   |
+|-----------|---------|----------|-------------------------------------------------------------------------------|
+| Command   | String  | Yes      | API command: `user.webhook.regeneratekey`                                      |
+| SessionID | String  | No       | Session ID obtained from login                                                |
+| APIKey    | String  | No       | API key for authentication                                                    |
+| WebhookID | Integer | Yes      | The ID of the webhook whose key to replace. Must be owned by the calling user |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST "https://example.com/api/v1/user.webhook.regeneratekey" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "APIKey": "your-api-key",
+    "WebhookID": 6
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "Webhook": {
+    "WebhookID": "6",
+    "RelUserID": "1",
+    "RelListID": "12",
+    "Name": "Shopify unsubscribe",
+    "Event": "Unsubscription",
+    "HashedID": "3f9c-0b1e-7a24-d5c8-91e0-4b6f-2d83-ac57",
+    "Options": {
+      "UnsubscribeAll": true
+    },
+    "RelListName": "Newsletter"
+  }
+}
+```
+
+```json [Error Response]
+{
+  "Errors": [
+    {
+      "Code": 2,
+      "Message": "Webhook not found"
+    }
+  ]
+}
+```
+
+```txt [Error Codes]
+1: Missing WebhookID parameter
+2: Webhook not found (also returned when the webhook exists but is owned by another user; nothing is changed)
+3: The webhook key could not be regenerated (HTTP 500)
 ```
 
 :::
