@@ -269,6 +269,7 @@ curl -X POST https://example.com/api.php \
 | CampaignID              | Integer | Yes      | ID of the campaign to retrieve                                       |
 | RetrieveStatistics      | Boolean | No       | Include campaign statistics (default: false)                         |
 | StatisticsDays          | Integer | No       | Time-series window in days for the per-day statistics blocks (Open/Click/etc.), measured from the campaign send start. Default: 15. Clamped to 1–365. |
+| ExcludeAutomatedOpens   | Boolean | No       | With `RetrieveStatistics=true`, count opens and clicks on the human basis (default: false). See "Human engagement basis" below. |
 | RetrieveTags            | Boolean | No       | Include campaign tags (default: false)                               |
 | SplitABTestStatistics   | Boolean | No       | Include A/B test statistics (default: false)                         |
 | RetrieveRecipientDomains| Boolean | No       | Include recipient domain statistics (default: true)                  |
@@ -332,6 +333,15 @@ The two fields in the `Campaign` object of a scheduled campaign:
 ```json
 "EstimatedRecipients": 3954,
 "EstimatedDeliverableRecipients": 1419
+```
+
+<Badge type="tip" text="New in v6.0.12" /> **Human engagement basis.** Pass `ExcludeAutomatedOpens=true` with `RetrieveStatistics=true` and the response adds four fields to `Campaign`, and to `AutoResendCampaign` and `ParentCampaign` when they are present: `HumanUniqueOpens` (recipients with at least one open that was not classified as automated), `HumanTotalOpens` (opens that were not classified as automated), `AutomatedOnlyOpens` (recipients whose only opens were automated, for example Apple Mail Privacy Protection or a security scanner) and `HumanUniqueClicks` (recipients with at least one click that was not classified as automated). They count recipients the way `campaign.recipients.activity.get` lists them. With the flag, the `OpenStatistics` series and the per-variation unique opens of an A/B test also leave automated opens out. The stored `UniqueOpens`, `TotalOpens`, `UniqueClicks` and `TotalClicks` fields are returned unchanged. Without the flag the response is unchanged.
+
+```json
+"HumanUniqueOpens": 1830,
+"HumanTotalOpens": 2950,
+"AutomatedOnlyOpens": 270,
+"HumanUniqueClicks": 640
 ```
 
 ::: warning Campaign Not Found Is Not An Error By Default

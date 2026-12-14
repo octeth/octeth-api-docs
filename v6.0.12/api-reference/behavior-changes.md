@@ -30,7 +30,9 @@ Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer 
 
 ## Tier 2: shape and value changes
 
-None recorded yet.
+### Automated clicks no longer raise unique clicks or create opens
+
+The click worker now classifies a click before it updates the campaign and auto responder counters. A click classified as automated (a link scanner or a privacy proxy) still raises `TotalClicks`, but no longer raises `UniqueClicks`, and no longer records an open for a recipient who had none. `UniqueClicks` now rises on a recipient's first click that was not classified as automated. A human click from a recipient whose only opens were automated now records a human open, so the recipient counts as an opener in reports that exclude automated opens. Counts stored before v6.0.12 are not recalculated. [`campaign.get`](/v6.0.12/api-reference/campaigns#get-campaign-details) gains the opt-in `ExcludeAutomatedOpens` parameter, which returns open and click counts per recipient that leave automated activity out (octeth/oempro#4739).
 
 ## Upgrade checklist
 
@@ -42,3 +44,4 @@ None recorded yet.
 ---
 
 Previous releases: [v6.0.11](/v6.0.11/api-reference/behavior-changes), [v6.0.10](/v6.0.10/api-reference/behavior-changes), [v6.0.9](/v6.0.9/api-reference/behavior-changes), [v6.0.8](/v6.0.8/api-reference/behavior-changes), [v6.0.7](/v6.0.7/api-reference/behavior-changes), [v6.0.6](/v6.0.6/api-reference/behavior-changes), [v6.0.5](/v6.0.5/api-reference/behavior-changes), [v6.0.2](/v6.0.2/api-reference/behavior-changes), [v6.0.1](/v6.0.1/api-reference/behavior-changes), [v6.0.0](/v6.0.0/api-reference/behavior-changes)
+- If you compare `UniqueClicks` from `campaign.get` with your own click counts, expect it to be lower for campaigns sent to domains behind link scanners. Pass `ExcludeAutomatedOpens=true` with `RetrieveStatistics=true` for open and click counts per recipient that leave automated activity out.
