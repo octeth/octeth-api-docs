@@ -268,7 +268,7 @@ Before starting the upgrade, the command automatically verifies:
 - **Docker is running** and accessible
 - **Essential containers** are up (`oempro_app`, `oempro_mysql`, `oempro_supervisor`, `oempro_system`)
 - **Version compatibility** — confirms the target version is newer than the current version
-- **Disk space** — ensures there is enough free space for extraction and backup (roughly 3x the zip file size)
+- **Disk space**: ensures there is enough free space for extraction and backup (roughly 3x the zip file size), and room for a private copy of the zip in the temporary directory (`TMPDIR`, `/tmp` by default)
 - **Package signature**: the installed release checks the zip's signature before anything else reads the zip (see [Package signature](#package-signature))
 
 If any check fails, the command stops and tells you what to fix before retrying.
@@ -278,6 +278,8 @@ If any check fails, the command stops and tells you what to fix before retrying.
 The upgrade command checks the release zip's signature with the version already installed, before it stops anything or reads anything else from the zip. A zip that was changed after it was built, or signed with a key your installation does not trust, stops the upgrade with the reason and changes nothing. Download the release again from the client area.
 
 A zip with no signature, or one the installed release cannot check (the check runs in `oempro_app`), also stops the upgrade from v6.0.10 on. The message says what to do: download the release again from the client area, compare its SHA-256 with the changelog or the client area, and only then re-run with [`--allow-unsigned`](#allow-an-unsigned-package).
+
+The check reads a private copy of the zip, which the upgrade makes in the temporary directory (`TMPDIR`, `/tmp` by default) and removes when it finishes. Every later step reads that copy, so changing or replacing the original file while the upgrade runs has no effect. If the temporary directory has no room for the copy, the upgrade stops before it changes anything: free some space there, or set `TMPDIR` to a directory with room. The only valid references for the checksum are the release's entry in the changelog and the client area. A checksum sent together with the file proves nothing about it, even when the message says it comes from Octeth support.
 
 The version already installed makes this decision, not the version you are installing. So the upgrade from v6.0.9 to v6.0.10 still only prints a warning for a zip with no signature, because v6.0.9 runs that check. Upgrades run from v6.0.10 or later, such as v6.0.10 to v6.0.11, stop instead. An installation older than v6.0.9 cannot check signatures at all, so compare the SHA-256 by hand (see [Verify the Download](#verify-the-download)).
 
@@ -308,6 +310,10 @@ The backup directory location is displayed in the rollback output. Your database
 :::
 
 ## Notes for This Release
+
+### The upgrade checks a private copy of the release zip
+
+The upgrade copies the release zip into a private temporary directory before it checks the signature, and uses only that copy afterwards. Keep free space in the temporary directory (`TMPDIR`, `/tmp` by default) of at least the zip's size. The signature result now reaches the refreshed upgrade command through a file only the user running the upgrade can write. When you upgrade to v6.0.12 from v6.0.9, v6.0.10 or v6.0.11, the refreshed command checks the package a second time, which a correctly downloaded release passes. From an older version nothing can check the signature yet, so compare the SHA-256 by hand as before (octeth/oempro#4488).
 
 ### Stripo editor tokens are limited to signed-in users
 
