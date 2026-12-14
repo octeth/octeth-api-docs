@@ -1205,10 +1205,83 @@ Message fields:
 
 - `ReceivedAt` and `ProcessedAt` are `Y-m-d H:i:s` in UTC. `ProcessedAt` is `null` until the message is processed.
 - `GatewayName` is `null` when the gateway no longer exists.
-- `ProcessingStatus` is `pending` (not processed yet), `processed`, `unattributed` (no message matched it, so no account owns it) or `failed`, with the reason in `ProcessingError`.
+- `ProcessingStatus` is `pending` (not processed yet), `processed`, `unattributed` (no message matched it, so no account owns it) or `failed`, with the reason in `ProcessingError`. A `failed` message can be sent back for processing with `admin.sms.inbound.retry`. An opt-out keyword that ends at `failed` has `IsOptOut` `true`, so `OptOut=yes` finds it.
 - `UserID`, `Username`, `UserEmailAddress`, `SMSCampaignID` and `CampaignName` are `null` when the message is not attributed to an account or a campaign.
 - `IsOptOut` is `true` for an opt-out. `OptOutScope` is `user` (the account's contact) or `gateway` (every account on the gateway), and `none` for other messages.
 - `UnsubscribeStatus` is `none`, `pending`, `done` or `failed`. A `failed` opt-out is suppressed, but the contact still counts as subscribed until the unsubscribe succeeds.
+
+## Retry a Failed Inbound SMS (Admin)
+
+<Badge type="info" text="POST" /> `/api/v1/admin.sms.inbound.retry`
+
+::: tip API Usage Notes
+- Authentication required: Admin API Key or admin session
+- Required privileges: `SMS` and `Settings`, checked by the command itself even when `ADMIN_API_ENFORCE_PRIVILEGES` is off
+- Rate limit: 30 requests per 60 seconds
+- Not available in demo mode
+- Legacy endpoint access via `/api.php` is also supported
+- Added in v6.0.12
+:::
+
+Sends an inbound message whose processing failed back for processing. A message whose processing throws on every attempt (`SMS_QUEUE_MAX_ATTEMPTS`) ends at `ProcessingStatus` `failed` and is not tried again, so an opt-out in it is not carried out. Once the cause in the error log is fixed, this command sets the message back to `pending` and hands it to the inbound processor, which processes it as if it had just arrived. A message that fails again ends at `failed` again. It is the **Retry** button on the staff **SMS > Inbound** screen.
+
+Only a message at `failed` is retried. A sub-admin limited to some user groups can retry only the messages attributed to accounts in those groups, as `admin.sms.inbound.get` lists them.
+
+**Request Body Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| Command | String | Yes | API command: `admin.sms.inbound.retry` |
+| AdminAPIKey | String | No | Admin API key. Or authenticate with an admin `SessionID` |
+| InboundID | Integer | Yes | The message, `InboundID` from `admin.sms.inbound.get` |
+
+::: code-group
+
+```bash [Example Request]
+curl -X POST https://example.com/api/v1/admin.sms.inbound.retry \
+  -H "Content-Type: application/json" \
+  -d '{
+    "Command": "admin.sms.inbound.retry",
+    "AdminAPIKey": "your-admin-api-key",
+    "InboundID": 981
+  }'
+```
+
+```json [Success Response]
+{
+  "Success": true,
+  "ErrorCode": 0,
+  "ErrorText": "",
+  "InboundID": 981,
+  "Queued": true
+}
+```
+
+```json [Error Response]
+{
+  "Success": false,
+  "ErrorCode": 2,
+  "ErrorText": "No failed message with this InboundID"
+}
+```
+
+```txt [Error Codes]
+0: Success
+1: InboundID is missing or not a positive whole number
+2: No failed message with this InboundID that the caller can see (it is not failed, or it belongs to an account outside the caller's user groups)
+3: The message could not be updated (see the error log)
+4: The message broker did not take the message, so it was put back to failed and can be retried again
+99999: Not enough privileges (sub-admin without SMS or Settings)
+```
+
+:::
+
+**Response fields:**
+
+| Field | Type | Description |
+|---|---|---|
+| InboundID | Integer | The message sent back for processing |
+| Queued | Boolean | `true` when the message broker confirmed the hand-off to the inbound processor. `false` when the broker did not confirm it but the processor's pending sweep had already taken the message. When the broker does not take the message and nothing else has, the command answers error 4 instead |
 
 ## Get Bulk SMS Settings (Admin)
 
