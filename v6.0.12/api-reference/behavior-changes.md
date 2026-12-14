@@ -54,6 +54,10 @@ When an email header set, a user group or a user custom header block adds a `Fee
 
 [`subscriber.update`](/v6.0.12/api-reference/subscribers#update-a-subscriber) and [`subscriber.get`](/v6.0.12/api-reference/subscribers#get-a-subscriber) called with `Access=subscriber` now act as the logged-in subscriber only, even when the same session also holds a user or admin login. Before v6.0.12 such a call ran as the user, without the user group's `Subscriber.Update` or `Subscribers.Get` permission. `subscriber.update` now changes only the logged-in subscriber's own record, under the same limits as any subscriber session, and another `SubscriberID` answers `ErrorCode 5`. `subscriber.get` answers as it does for a subscriber-only session. Calls with no `Access`, or with `Access=user` or `Access=admin`, are unchanged, and so are the subscriber area's own calls (octeth/oempro#4467).
 
+### Changing the phone number resets phone verification
+
+[`user.update`](/v6.0.12/api-reference/users#update-user) called as the user (a user API key or session) now sets `PhoneVerified` to `0` when it changes the account's phone number, or clears it with `ClearEmptyFields=true`, on an account whose phone is verified. The new number is not the one staff verified. When `PHONE_VERIFICATION_REQUIRED_TO_SEND_EG_EMAILS` is on, `emailgateway.sendemail` and the SMTP relay then refuse mail until staff verify the account again. Sending the stored number unchanged keeps the flag, and admin-authenticated calls are not affected (octeth/oempro#4729).
+
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
@@ -61,6 +65,7 @@ When an email header set, a user group or a user custom header block adds a `Fee
 - Regenerate the keys of inbound webhooks created before v6.0.12, starting with `Unsubscription` webhooks and those with `UnsubscribeAll` turned on, then update each integration with the new URL or secret key.
 - If you call `subscribers.delete` or `subscriber.unsubscribe` with `Async=true` in a loop, retry on HTTP 429 after `Retry-After` seconds, and send one call per filter instead of repeating it.
 - If you call inbound webhooks with a signed payload, set `check_time` to the current Unix time when you sign the call and keep the sending host's clock synced (NTP). A clock that runs more than 60 seconds fast now gets `StatusCode 502`.
+- If your integration updates a customer's phone number through `user.update` with the customer's credentials and the operator requires phone verification for email gateway sending, expect the account to need verification again after the change.
 
 ---
 

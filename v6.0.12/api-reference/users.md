@@ -640,8 +640,8 @@ curl -X POST https://example.com/api.php \
 | Zip | String | No | ZIP/Postal code |
 | Country | String | No | Country |
 | VAT | String | No | VAT number |
-| Phone | String | No | Phone number |
-| PhoneVerified | Boolean | No | Phone verification status |
+| Phone | String | No | Phone number. <Badge type="warning" text="Changed in v6.0.12" /> When a caller authenticated as the user changes the number, or clears it with `ClearEmptyFields`, on an account whose phone is verified, `PhoneVerified` is reset to `0` and staff must verify the new number again. Sending the stored number again keeps the flag. An admin-authenticated call is not affected |
+| PhoneVerified | Boolean | No | Phone verification status. Admin only: a user-authenticated call that supplies it succeeds and the value is ignored. Reset to `0` when the user changes the phone number, see `Phone` |
 | Fax | String | No | Fax number |
 | DefaultSenderName | String | No | <Badge type="tip" text="New in v6.0.11" /> Default From name, stored in the account's `Options.DefaultSenderInfo`. New lists in the user interface start with it. Omit to keep the stored value, send an empty string to clear it. Requires the user group's **Enable sender information** option, otherwise `ErrorCode 13`, see [Default sender information](#default-sender-information) |
 | DefaultSenderEmailAddress | String | No | <Badge type="tip" text="New in v6.0.11" /> Default From email address. Must be a valid address or empty, otherwise `ErrorCode 14`. Same rules as `DefaultSenderName` |
