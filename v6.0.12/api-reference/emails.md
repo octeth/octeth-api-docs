@@ -1401,6 +1401,7 @@ curl -X POST https://example.com/api.php \
 2: Template not found or access denied
 3: Invalid ClearFields entry
 4: ClearFields would leave the template with neither an HTML nor a plain content
+5: A field was sent as an array or object instead of a single value; ErrorText names it (v6.0.12)
 ```
 
 :::

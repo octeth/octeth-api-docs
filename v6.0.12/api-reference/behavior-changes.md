@@ -58,6 +58,10 @@ When an email header set, a user group or a user custom header block adds a `Fee
 
 [`user.update`](/v6.0.12/api-reference/users#update-user) called as the user (a user API key or session) now sets `PhoneVerified` to `0` when it changes the account's phone number, or clears it with `ClearEmptyFields=true`, on an account whose phone is verified. The new number is not the one staff verified. When `PHONE_VERIFICATION_REQUIRED_TO_SEND_EG_EMAILS` is on, `emailgateway.sendemail` and the SMTP relay then refuse mail until staff verify the account again. Sending the stored number unchanged keeps the flag, and admin-authenticated calls are not affected (octeth/oempro#4729).
 
+### `settings.update` and `email.template.update` refuse a field sent as an array
+
+[`settings.update`](/v6.0.12/api-reference/settings#update-system-settings) and [`email.template.update`](/v6.0.12/api-reference/emails#update-email-template) now refuse a field sent as an array or object, for example `ProductName[]=a` or a JSON object, with `ErrorCode 24` and `ErrorCode 5` respectively and an `ErrorText` that names the field. Nothing is written. Before v6.0.12 such a call answered `Success: true`, although since the SET-clause fix of octeth/oempro#4608 nothing in that call's settings or template update was stored. `ENABLED_PLUGINS` still accepts a list. A field sent as a single value behaves exactly as before (octeth/oempro#4615).
+
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.

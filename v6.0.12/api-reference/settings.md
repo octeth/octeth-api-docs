@@ -370,6 +370,7 @@ curl -X POST https://example.com/api.php \
 14: ListFreshnessThresholds is not an object
 22: SEND_METHOD_LOCALMTA_PATH is not a valid local MTA path (v6.0.0; an empty value is accepted)
 23: S3_ENDPOINT, S3_REGION or S3_PATH_STYLE is not valid, see ErrorText (v6.0.8)
+24: A setting was sent as an array or object instead of a single value; ErrorText names it (v6.0.12)
 15: FailedWebhookHandlerSettings is invalid (see ErrorText)
 16: LimitUtilizationWebhookSettings is invalid, or the webhook is Enabled with no NotifyTransitions flag set
 17: Stripo rejected the plugin id / secret key pair
