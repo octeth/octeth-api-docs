@@ -18,6 +18,7 @@ Ask for these before you start. Ask for all of them in one message.
 
 - **The server.** Either you are running on it, or the user gives you SSH access (`ssh root@<host>`). In SSH mode, run every server command below through that SSH connection.
 - **The app domain**, for example `mailer.example.com`. Users and administrators open Octeth here.
+- **Whether a CDN or load balancer sits in front of the server**, for example Cloudflare's proxy. If one does, ask for its addresses or networks, or confirm it is Cloudflare.
 - **The license key file.** The user gets the key in the client area at https://my.octeth.com: open the license, add the app domain to it, and press **Show license key** (an Owner, Admin or Technical member of the team can do this). A user without a license can register at https://my.octeth.com and press **Get the Community License**, which is free with 1 user account, 10,000 active subscribers, no updates and no support (https://dev.octeth.com/try-octeth#community-license-limits). The key is one line. Ask the user to save it in a file and give you the file's path. Do not ask them to paste the key into this conversation. In SSH mode the file is on the user's computer, and step 4 copies it to the server.
 - **The administrator's full name, email address and username** (3 to 32 characters, starts with a letter, then letters, digits or underscores).
 - **Whether outbound mail goes directly from this server**, or through another relay host. Only needed if step 3 finds port 25 blocked.
@@ -235,6 +236,7 @@ Leave `/root/octeth-admin.pw` in place and tell the user where it is. Do not sho
 Tell the user, in this order:
 1. Octeth is installed at `https://<app-domain>/`. The admin area is `https://<app-domain>/app/admin/`, with username `<username>`. The password is in `/root/octeth-admin.pw` on the server (readable by root only). They should sign in, change the password, then delete the file.
 2. The reverse DNS and port 25 findings from step 3.
-3. Next steps: add a delivery server and a sending domain in the admin area, and publish the SPF, DKIM and DMARC records Octeth shows for it.
-4. They can manage Octeth from Claude or ChatGPT. Add a custom connector with the URL `https://<app-domain>/mcp` and sign in with their Octeth admin login. Guide: https://dev.octeth.com/latest/new-user-interface/ai-assistants
-5. The release zip `/opt/oempro-rel-v<version>.zip` can be deleted.
+3. If a CDN or load balancer sits in front of the server: set `TRUSTED_PROXIES` in `/opt/octeth/.oempro_env` to its addresses or networks, or `TRUST_CLOUDFLARE_CONNECTING_IP=true` behind Cloudflare, then run `/opt/octeth/cli/octeth.sh docker:restart`. Without it every visitor shares the proxy's address and sign-ups are refused with HTTP 429 after 30 posts in 10 minutes.
+4. Next steps: add a delivery server and a sending domain in the admin area, and publish the SPF, DKIM and DMARC records Octeth shows for it.
+5. They can manage Octeth from Claude or ChatGPT. Add a custom connector with the URL `https://<app-domain>/mcp` and sign in with their Octeth admin login. Guide: https://dev.octeth.com/latest/new-user-interface/ai-assistants
+6. The release zip `/opt/oempro-rel-v<version>.zip` can be deleted.

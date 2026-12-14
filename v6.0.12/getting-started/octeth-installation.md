@@ -138,6 +138,10 @@ Raw JSON response (for debugging):
 
 All sixteen checks must report `✓ OK`. ElasticSearch is no longer part of the stack and no longer appears here.
 
+## Behind a CDN or load balancer
+
+If a CDN (such as Cloudflare), a load balancer or another reverse proxy sits in front of Octeth, tell Octeth about it before you open the public subscription forms. Otherwise Octeth sees the proxy's address as every visitor's address, and the sign-up rate limits, which are on by default (30 posts per address and 10 per address and list in 10 minutes), count all visitors as one: real sign-ups get HTTP 429 once the budget is spent. Set `TRUSTED_PROXIES` in `.oempro_env` to the proxy's addresses or networks, or set `TRUST_CLOUDFLARE_CONNECTING_IP=true` behind Cloudflare. See "Public Subscribe Bot Protection" in the [configuration guide](/v6.0.12/getting-started/octeth-configuration).
+
 ## Container resource limits
 
 Octeth runs as 14 Docker containers. Each one can be given a CPU and a memory cap through `.oempro_env`:
