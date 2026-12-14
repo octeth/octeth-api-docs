@@ -34,6 +34,10 @@ Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer 
 
 The click worker now classifies a click before it updates the campaign and auto responder counters. A click classified as automated (a link scanner or a privacy proxy) still raises `TotalClicks`, but no longer raises `UniqueClicks`, and no longer records an open for a recipient who had none. `UniqueClicks` now rises on a recipient's first click that was not classified as automated. A human click from a recipient whose only opens were automated now records a human open, so the recipient counts as an opener in reports that exclude automated opens. Counts stored before v6.0.12 are not recalculated. [`campaign.get`](/v6.0.12/api-reference/campaigns#get-campaign-details) gains the opt-in `ExcludeAutomatedOpens` parameter, which returns open and click counts per recipient that leave automated activity out (octeth/oempro#4739).
 
+### A blank `Feedback-ID` custom header no longer replaces Octeth's own
+
+When an email header set, a user group or a user custom header block adds a `Feedback-ID` header whose value renders empty (for example a merge tag the header does not support, or a subscriber field that is empty for the recipient), Octeth now removes that blank header and adds its own `Feedback-ID`, so Gmail's Feedback Loop can still group complaints. Before v6.0.12 the message went out with an empty `Feedback-ID:` header and without Octeth's value. A non-blank `Feedback-ID` an administrator sets is still kept in place of Octeth's. This applies to campaigns, auto responders, journeys, the email gateway, opt-in confirmation emails and system notifications. A blank `Feedback-ID` was never a supported way to stop the header (octeth/oempro#4805).
+
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
