@@ -416,7 +416,7 @@ curl -X POST https://example.com/api.php \
 | Field | Description |
 |-------|-------------|
 | PreviousSubscriptionStatus | <Badge type="tip" text="New in v6.0.6" /> The address's status on the list before the call. On success it is empty for a new contact and `Unsubscribed` when `UpdateIfUnsubscribed=true` re-subscribed it. Returned as `Unsubscribed` with `ErrorCode 12`. |
-| ConfirmationEmailSent | <Badge type="tip" text="New in v6.0.11" /> Whether the first list's double opt-in confirmation email went out: `true` sent, `false` due but not sent (the delivery transport failed, the From address is forbidden, or the account reached its confirmation email limit), `null` when none was due (a single opt-in list). With `false` the contact stays `Opt-In Pending`; send the email again with [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email). <Badge type="warning" text="Changed in v6.0.11" /> Before v6.0.11 a failed send answered `ErrorCode 10` although the contact was already added as `Opt-In Pending`, and a retry answered `ErrorCode 9`. |
+| ConfirmationEmailSent | <Badge type="tip" text="New in v6.0.11" /> Whether the first list's double opt-in confirmation email went out: `true` sent, `false` due but not sent (the delivery transport failed, the From address is forbidden, or the account reached its confirmation email limit), `null` when none was due (a single opt-in list). With `false` the contact stays `Opt-In Pending`; send the email again with [`subscriber.resendconfirmation`](#resend-the-opt-in-confirmation-email). <Badge type="tip" text="New in v6.0.12" /> Confirmation emails this command triggers also count against the account's anonymous share of that limit (`OPTIN_CONFIRMATION_ANONYMOUS_LIMIT_PER_USER`). <Badge type="warning" text="Changed in v6.0.11" /> Before v6.0.11 a failed send answered `ErrorCode 10` although the contact was already added as `Opt-In Pending`, and a retry answered `ErrorCode 9`. |
 
 ## Unsubscribe from a List
 
@@ -462,6 +462,13 @@ This is separate from the `RulesJSON` validation added in v5.9.3, which is uncha
 | AddToGlobalSuppression | Boolean | No | Add to global suppression list (default: false) |
 | BypassListSuppressionSettings | Boolean | No | When `true`, skip the list-level `OptOutAddToSuppressionList` and `OptOutAddToGlobalSuppressionList` auto-add (default: `false`). Used by admin-initiated unsubscribe actions in the subscriber edit page so the explicit "Add to suppression list" menu item is the only way an admin action writes suppression rows. End-user opt-outs from email links and journey actions leave this unset and keep honoring the list settings. Gated by the `ADMIN_UNSUBSCRIBE_BYPASSES_LIST_SUPPRESSION_SETTINGS` feature flag; an explicit `AddToGlobalSuppression=true` still adds the global suppression row even when the bypass is on. |
 | Preview   | Integer | No       | Preview mode (1 = don't actually unsubscribe) |
+| Async     | Boolean | No       | With `RulesJSON`: count the matching subscribers and unsubscribe them in the background (default: `false`). `Preview=1` counts and queues nothing. Refused with `ErrorCode 14` together with `AddToGlobalSuppression=true` and an admin credential. |
+
+::: info Async unsubscribes (changed in v6.0.12)
+`Async=true` calls, `Preview=1` included, are limited to 20 per 60 seconds per account. A call over the limit answers HTTP 429 with a `Retry-After` header and `{"success": false, "errors": [{"code": 429, "message": "Too many requests. ..."}]}`, the same response every rate-limited command gives. Calls without `Async` and opt-outs from email links (`u.php`) are not limited.
+
+A call identical to a job that is queued and has not started yet (same list, `RulesJSON`, `RulesOperator`, `Channel`, `IPAddress`, `AddToGlobalSuppression` and `BypassListSuppressionSettings`) answers as before, `Success: true` and `Queued: true`, but does not queue a second job: the job already queued does the work. Once a job has started, an identical call queues a new job, so subscribers that matched after the first job started are still processed.
+:::
 
 ::: warning RulesJSON validation (new in v5.9.3)
 When `RulesJSON` is supplied it is validated **before** anything is modified. A payload that cannot produce a filter is rejected with `ErrorCode 7` and the request has **no effect**.
@@ -581,6 +588,7 @@ curl -X POST https://example.com/api.php \
 | Subscribers | String | Conditional | Comma-separated subscriber IDs (required if RulesJSON not provided). Each ID must be a positive integer; a value containing a non-integer ID is rejected (error code `8`). |
 | RulesJSON | String | Conditional | JSON rules for bulk deletion (required if Subscribers not provided). Must be a JSON **string** describing at least one rule (each rule object requires a `type` key). An unparseable or rule-less payload returns error code `7` and deletes nothing. |
 | RulesOperator | String | Conditional | Rules operator: and, or (required if RulesJSON provided) |
+| Async | Boolean | No | With `RulesJSON`: count the matching subscribers and delete them in the background instead of during the request (default: `false`). The response carries `MatchingSubscribers` and `Queued`. |
 | Suppressed | Boolean | No      | Delete from suppression list instead (default: false) |
 
 ::: warning RulesJSON validation (new in v5.9.3)
@@ -599,6 +607,12 @@ An **omitted or empty** `RulesJSON` is unchanged: it keeps its existing meaning.
 
 ::: warning A failed matching query is an error (changed in v6.0.1)
 If the `RulesJSON` matching query fails in the database (for example a statement timeout, a deadlock or a lost connection), the command returns `Success: false` with `ErrorCode 6` and `ErrorText "Invalid query builder response"`, and writes the database error to the application error log. Before v6.0.1 it returned `Success: true` having deleted nobody. Retry the request.
+:::
+
+::: info Async deletes (changed in v6.0.12)
+`Async=true` calls are limited to 20 per 60 seconds per account. A call over the limit answers HTTP 429 with a `Retry-After` header and `{"success": false, "errors": [{"code": 429, "message": "Too many requests. ..."}]}`, the same response every rate-limited command gives. The synchronous form keeps no limit.
+
+A call identical to a job that is queued and has not started yet (same list, `RulesJSON` and `RulesOperator`) answers as before, `Success: true` and `Queued: true`, but does not queue a second job: the job already queued does the work. Once a job has started, an identical call queues a new job, so subscribers that matched after the first job started are still processed.
 :::
 
 ::: code-group
@@ -805,6 +819,8 @@ curl -X POST https://example.com/api.php \
 | InvalidEmailAddresses | Entries in `EmailAddresses` that were skipped because they are not email addresses |
 | AddToSuppression | Whether the removal also suppresses the addresses (always false for `suppressed`) |
 | Queued | True when the removal was queued. False for `CountOnly`, and when nothing matches (except `emails` with `AddToSuppression`, which still suppresses the pasted addresses) |
+
+<Badge type="warning" text="Changed in v6.0.12" /> `CountOnly` runs one count query that the database stops after 20 seconds. A count that does not finish in time answers the same error as any count that could not be taken. The `segment` and `suppressed` modes no longer stage the whole segment or page through the suppression list to count.
 
 ## Search Subscribers
 
@@ -2671,7 +2687,7 @@ curl -X POST https://example.com/api.php \
 
 <Badge type="info" text="POST" /> `/api.php`
 
-Sends the double opt-in confirmation email again to a subscriber that is `Opt-In Pending` on a double opt-in list you own, for example after `subscriber.subscribe` or `subscriber.create` answered `ConfirmationEmailSent: false`. Each subscriber gets at most one successful resend every 10 minutes and at most 3 in 30 days (`OPTIN_CONFIRMATION_RESEND_LIMIT`), and each resend counts against the account's confirmation email limit (`OPTIN_CONFIRMATION_LIMIT_PER_USER`). A send that fails, or that the account limit stops, does not count and does not start the wait, so you can retry as soon as the problem is fixed. When the limits cannot be checked (Redis is unreachable), the resend is refused.
+Sends the double opt-in confirmation email again to a subscriber that is `Opt-In Pending` on a double opt-in list you own, for example after `subscriber.subscribe` or `subscriber.create` answered `ConfirmationEmailSent: false`. Each subscriber, and each address on the list, gets at most one successful resend every 10 minutes and at most 3 in 30 days (`OPTIN_CONFIRMATION_RESEND_LIMIT`), so deleting and re-adding the address does not reset these limits (<Badge type="warning" text="Changed in v6.0.12" />), and each resend counts against the account's confirmation email limit (`OPTIN_CONFIRMATION_LIMIT_PER_USER`). A send that fails, or that the account limit stops, does not count and does not start the wait, so you can retry as soon as the problem is fixed. When the limits cannot be checked (Redis is unreachable), the resend is refused.
 
 ::: tip API Usage Notes
 - Authentication required: User API Key

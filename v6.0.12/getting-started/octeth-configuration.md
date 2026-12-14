@@ -2062,16 +2062,19 @@ The example file `_dockerfiles/examples/.oempro_env.example` doubles as the key 
     ```bash
     OPTIN_CONFIRMATION_LIMIT_PER_USER=1000         # Most double opt-in confirmation emails one account may send per window (default: 1000, 0 disables)
     OPTIN_CONFIRMATION_LIMIT_WINDOW_SECONDS=3600   # Window of that limit in seconds (default: 3600)
+    OPTIN_CONFIRMATION_ANONYMOUS_LIMIT_PER_USER=200 # Share of that limit for confirmation emails anonymous requests trigger (default: 200, 0 disables)
     OPTIN_CONFIRMATION_RESEND_LIMIT=3              # Most subscriber.resendconfirmation resends to one subscriber in 30 days (default: 3)
     ```
 
     Every double opt-in confirmation email an account sends counts against one budget per account, in a fixed window kept in Redis: `subscriber.subscribe`, `subscriber.create`, imports with confirmation emails on, subscription forms and `subscriber.resendconfirmation`. The list owner writes the confirmation email and chooses the addresses, so without a budget an account could use confirmation emails to mail any address outside its sending limits. Over the budget the email is skipped and the subscriber is still saved as `Opt-In Pending`: the API answers `ConfirmationEmailSent: false`, a warning tagged `[OPTIN_CONFIRMATION_LIMIT]` is logged with the user and list, and the skip is counted per account and day in Redis for 90 days. An import that passes the budget leaves its remaining rows without an email, so raise the budget before a large import with confirmation emails on, and send the missing emails later with `subscriber.resendconfirmation`. The default is far above what a real signup form produces, one email per signup. `0` disables the budget. If Redis cannot be reached, the email is sent.
 
-    `subscriber.resendconfirmation` also allows one resend per subscriber every 10 minutes and at most `OPTIN_CONFIRMATION_RESEND_LIMIT` resends per subscriber in 30 days. Unlike the account budget, these refuse the resend when Redis cannot be reached. A value below `1` counts as `1`.
+    Confirmation emails that an anonymous request triggers (`subscriber.subscribe`, which `subscribe.php` and public subscription forms call) also count against a smaller share of the same budget, `OPTIN_CONFIRMATION_ANONYMOUS_LIMIT_PER_USER`. They need room in both, so a flood of anonymous sign-ups can use up only that share, and the account's own `subscriber.create` calls, imports and resends keep the rest. An anonymous send the share refuses spends nothing of the account budget. The share's window ends together with the account's window. The share is never larger than `OPTIN_CONFIRMATION_LIMIT_PER_USER`, and `0` in either key turns it off. Lists protected by Turnstile are not affected in practice, because their forms already refuse automated posts.
+
+    `subscriber.resendconfirmation` also allows one resend per subscriber every 10 minutes and at most `OPTIN_CONFIRMATION_RESEND_LIMIT` resends per subscriber in 30 days. Both limits are kept for the subscriber and for its address on the list, so deleting and re-adding the same address, which gives it a new subscriber ID, does not reset them. Unlike the account budget, these refuse the resend when Redis cannot be reached. A value below `1` counts as `1`.
 
     Read on every web request, so a change applies at once to the API and forms. Import workers read it when they start.
 
-    Introduced in v6.0.11 (issue #4456).
+    Introduced in v6.0.11 (issue #4456). The anonymous share and the per-address resend limits were added in v6.0.12 (issue #4573).
 
 
 ::: warning Important

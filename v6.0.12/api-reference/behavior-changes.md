@@ -28,7 +28,19 @@ A signed inbound webhook call (`/system/webhook` with `code`, `token` and `verif
 
 Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer HTTP 429 with a `Retry-After` header once a budget is used up in a ten-minute window: 3,000 accepted requests per webhook, per client address and per client address and list, and 20 requests per client address with an unknown key or a token that does not decrypt. A refused request queues nothing. Subscribe-by-email requests are limited to 100 per list and 3 per sender and list in ten minutes; a request over a budget subscribes nobody. Operators set the budgets with the `WEBHOOK_INCOMING_RATE_LIMIT_*` and `SUBSCRIBE_BY_EMAIL_RATE_LIMIT_*` settings. New inbound webhooks also get a randomly generated key in the same dashed format, and existing keys keep working (octeth/oempro#4455). Keys created before v6.0.12 were derived from predictable inputs, so v6.0.12 adds [`user.webhook.regeneratekey`](/v6.0.12/api-reference/user-webhooks#regenerate-a-webhook-key) and a **Regenerate key** button on the webhook's settings in the new interface. Both replace a webhook's key and keep its settings and statistics, and the old URL stops working at once (octeth/oempro#4791).
 
+### Async bulk deletes and unsubscribes are rate limited
+
+[`subscribers.delete`](/v6.0.12/api-reference/subscribers#delete-subscribers) and [`subscriber.unsubscribe`](/v6.0.12/api-reference/subscribers#unsubscribe-from-a-list) called with `Async=true` are limited to 20 calls per 60 seconds per account. A call over the limit answers HTTP 429 with a `Retry-After` header and the standard rate-limit error. `subscriber.unsubscribe` calls with `Preview=1` count too. Calls without `Async` and opt-outs from email links are not limited. A call identical to a job that is queued and has not started yet now answers `Success: true` and `Queued: true` as before, but does not queue a second job (octeth/oempro#4573).
+
 ## Tier 2: shape and value changes
+
+### Confirmation emails from anonymous sign-ups use a share of the account limit
+
+Double opt-in confirmation emails that [`subscriber.subscribe`](/v6.0.12/api-reference/subscribers#subscribe-to-a-list) triggers (the command `subscribe.php` and public subscription forms call) now also count against an anonymous share of the account's confirmation email limit, 200 per hour by default (`OPTIN_CONFIRMATION_ANONYMOUS_LIMIT_PER_USER`). Over the share, the contact is still added as `Opt-In Pending` and the response carries `ConfirmationEmailSent: false`. `subscriber.create`, imports and resends keep the rest of the account limit (octeth/oempro#4573).
+
+### Resend limits hold per address, and removal counts stop after 20 seconds
+
+The [`subscriber.resendconfirmation`](/v6.0.12/api-reference/subscribers#resend-the-opt-in-confirmation-email) limits (one resend every 10 minutes, at most `OPTIN_CONFIRMATION_RESEND_LIMIT` in 30 days) now also hold per address on the list, so deleting and re-adding an address does not reset them. [`subscribers.remove`](/v6.0.12/api-reference/subscribers#remove-subscribers-by-status-segment-or-address) with `CountOnly=true` runs one count query that stops after 20 seconds and answers the usual count error when it does not finish (octeth/oempro#4573).
 
 ### Automated clicks no longer raise unique clicks or create opens
 
@@ -47,6 +59,7 @@ When an email header set, a user group or a user custom header block adds a `Fee
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
 - If you push bulk syncs through an inbound webhook, retry on HTTP 429 after `Retry-After` seconds, or ask your operator to raise `WEBHOOK_INCOMING_RATE_LIMIT_PER_WEBHOOK`.
 - Regenerate the keys of inbound webhooks created before v6.0.12, starting with `Unsubscription` webhooks and those with `UnsubscribeAll` turned on, then update each integration with the new URL or secret key.
+- If you call `subscribers.delete` or `subscriber.unsubscribe` with `Async=true` in a loop, retry on HTTP 429 after `Retry-After` seconds, and send one call per filter instead of repeating it.
 - If you call inbound webhooks with a signed payload, set `check_time` to the current Unix time when you sign the call and keep the sending host's clock synced (NTP). A clock that runs more than 60 seconds fast now gets `StatusCode 502`.
 
 ---
