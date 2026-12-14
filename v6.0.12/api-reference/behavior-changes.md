@@ -24,6 +24,10 @@ If this notice is still here when the release ships, there were no observable AP
 
 A signed inbound webhook call (`/system/webhook` with `code`, `token` and `verify`) is now refused when the encrypted payload's `check_time` is more than 60 seconds ahead of the Octeth server's clock. The response is the existing `{"StatusCode": 502, "StatusMsg": "Webhook payload expired"}`, and the call is not queued. Before v6.0.12 a future `check_time` was accepted, which kept a captured payload valid until that time plus five minutes. The past bound is unchanged: a payload whose `check_time` is five minutes old or more is still refused. A `check_time` that is not a number (for example `"abc"`) is now refused with `{"StatusCode": 501, "StatusMsg": "Invalid webhook payload"}` instead of an HTTP 500 error (octeth/oempro#4785).
 
+### Inbound webhooks and subscribe-by-email requests are rate limited
+
+Inbound subscription and unsubscription webhooks (`/system/webhook`) now answer HTTP 429 with a `Retry-After` header once a budget is used up in a ten-minute window: 3,000 accepted requests per webhook, per client address and per client address and list, and 20 requests per client address with an unknown key or a token that does not decrypt. A refused request queues nothing. Subscribe-by-email requests are limited to 100 per list and 3 per sender and list in ten minutes; a request over a budget subscribes nobody. Operators set the budgets with the `WEBHOOK_INCOMING_RATE_LIMIT_*` and `SUBSCRIBE_BY_EMAIL_RATE_LIMIT_*` settings. New inbound webhooks also get a randomly generated key in the same dashed format, and existing keys keep working (octeth/oempro#4455).
+
 ## Tier 2: shape and value changes
 
 None recorded yet.
@@ -31,6 +35,7 @@ None recorded yet.
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
+- If you push bulk syncs through an inbound webhook, retry on HTTP 429 after `Retry-After` seconds, or ask your operator to raise `WEBHOOK_INCOMING_RATE_LIMIT_PER_WEBHOOK`.
 - If you call inbound webhooks with a signed payload, set `check_time` to the current Unix time when you sign the call and keep the sending host's clock synced (NTP). A clock that runs more than 60 seconds fast now gets `StatusCode 502`.
 
 ---
