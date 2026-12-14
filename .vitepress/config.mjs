@@ -3338,7 +3338,7 @@ export default defineConfig({
 
             // Return sidebar config with shared reference
             return Object.fromEntries(Object.entries({
-                '/': v6_0_12_sidebar,  // Root pages use latest version sidebar
+                '/': v6_0_11_sidebar,  // Root pages use the CURRENT_VERSION (released) sidebar
                 '/v6.0.12/': v6_0_12_sidebar,
                 '/v6.0.11/': v6_0_11_sidebar,
                 '/v6.0.10/': v6_0_10_sidebar,
