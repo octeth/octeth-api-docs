@@ -38,6 +38,10 @@ The click worker now classifies a click before it updates the campaign and auto 
 
 When an email header set, a user group or a user custom header block adds a `Feedback-ID` header whose value renders empty (for example a merge tag the header does not support, or a subscriber field that is empty for the recipient), Octeth now removes that blank header and adds its own `Feedback-ID`, so Gmail's Feedback Loop can still group complaints. Before v6.0.12 the message went out with an empty `Feedback-ID:` header and without Octeth's value. A non-blank `Feedback-ID` an administrator sets is still kept in place of Octeth's. This applies to campaigns, auto responders, journeys, the email gateway, opt-in confirmation emails and system notifications. A blank `Feedback-ID` was never a supported way to stop the header (octeth/oempro#4805).
 
+### `Access=subscriber` acts as the subscriber even when the session also holds a user login
+
+[`subscriber.update`](/v6.0.12/api-reference/subscribers#update-a-subscriber) and [`subscriber.get`](/v6.0.12/api-reference/subscribers#get-a-subscriber) called with `Access=subscriber` now act as the logged-in subscriber only, even when the same session also holds a user or admin login. Before v6.0.12 such a call ran as the user, without the user group's `Subscriber.Update` or `Subscribers.Get` permission. `subscriber.update` now changes only the logged-in subscriber's own record, under the same limits as any subscriber session, and another `SubscriberID` answers `ErrorCode 5`. `subscriber.get` answers as it does for a subscriber-only session. Calls with no `Access`, or with `Access=user` or `Access=admin`, are unchanged, and so are the subscriber area's own calls (octeth/oempro#4467).
+
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
