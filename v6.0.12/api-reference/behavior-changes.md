@@ -62,6 +62,25 @@ When an email header set, a user group or a user custom header block adds a `Fee
 
 [`settings.update`](/v6.0.12/api-reference/settings#update-system-settings) and [`email.template.update`](/v6.0.12/api-reference/emails#update-email-template) now refuse a field sent as an array or object, for example `ProductName[]=a` or a JSON object, with `ErrorCode 24` and `ErrorCode 5` respectively and an `ErrorText` that names the field. Nothing is written. Before v6.0.12 such a call answered `Success: true`, although since the SET-clause fix of octeth/oempro#4608 nothing in that call's settings or template update was stored. `ENABLED_PLUGINS` still accepts a list. A field sent as a single value behaves exactly as before (octeth/oempro#4615).
 
+### The open, click, activity, email gateway event, saved content and PowerMTA accounting workers run on PHP 8.4
+
+Six event ingestion worker programs now run on PHP 8.4 instead of PHP 5.6. Opens, clicks, subscriber activity, email gateway events, saved message content and PowerMTA accounting records give the same results as on PHP 5.6: campaign and autoresponder counters, open and click rows, activity history, journey triggers, gateway events, suppressions and saved content are identical. The API and the classic interface still run on PHP 5.6. The workers load your enabled plugins, so plugin code they run, such as a `Worker.Opens.PreProcess` or `Worker.Clicks.PreProcess` hook, now runs on PHP 8.4 too.
+
+A message that makes one of the open, click or PowerMTA accounting workers raise a PHP error is now logged and removed from the queue. Before, the worker stopped on it and supervisord restarted it into the same message.
+
+Each program's binary is a setting in `.oempro_supervisor_env`, so a rollback survives later upgrades:
+
+| Program in `oempro.conf` | Script | Setting in `.oempro_supervisor_env` |
+|---|---|---|
+| `oempro_opens` | `cli/opens.php` | `OEMPRO_PHP_BIN_OPENS` |
+| `oempro_clicks` | `cli/clicks.php` | `OEMPRO_PHP_BIN_CLICKS` |
+| `oempro_subscriber_activity` | `cli/activity.php` | `OEMPRO_PHP_BIN_SUBSCRIBER_ACTIVITY` |
+| `oempro_emailgateway_events` | `cli/emailgateway_events.php` | `OEMPRO_PHP_BIN_EMAILGATEWAY_EVENTS` |
+| `oempro_emailgateway_content` | `cli/emailgateway_content.php` | `OEMPRO_PHP_BIN_EMAILGATEWAY_CONTENT` |
+| `oempro_fluentd_processor` | `cli/fluentd.php` | `OEMPRO_PHP_BIN_FLUENTD_PROCESSOR` |
+
+To roll a program back to PHP 5.6, set its setting to `/usr/bin/php5.6` in `.oempro_supervisor_env`, then recreate the container with `docker compose up -d --force-recreate oempro_supervisor` (`supervisorctl reread` alone does not pick up the change). The upgrade keeps the value, so the program stays on PHP 5.6 until you set it back to `/usr/bin/php8.4`. A missing or unrecognised value runs PHP 8.4, and the container log names it (octeth/oempro#4375).
+
 ## Upgrade checklist
 
 - If you set list redirect URLs through `list.update`, send absolute `http://` or `https://` URLs and handle `ErrorCode 28` to `32`. If you use `POST_SUBSCRIPTION_DATA_TRANSFER_TYPE=POST-JSON`, check that each list's subscription redirect URLs are absolute web URLs.
@@ -70,6 +89,7 @@ When an email header set, a user group or a user custom header block adds a `Fee
 - If you call `subscribers.delete` or `subscriber.unsubscribe` with `Async=true` in a loop, retry on HTTP 429 after `Retry-After` seconds, and send one call per filter instead of repeating it.
 - If you call inbound webhooks with a signed payload, set `check_time` to the current Unix time when you sign the call and keep the sending host's clock synced (NTP). A clock that runs more than 60 seconds fast now gets `StatusCode 502`.
 - If your integration updates a customer's phone number through `user.update` with the customer's credentials and the operator requires phone verification for email gateway sending, expect the account to need verification again after the change.
+- If `ENABLED_PLUGINS` is not empty, check your plugins on PHP 8.4 right after upgrading: `docker exec oempro_supervisor /usr/bin/php8.4 /var/www/html/cli/php84_plugin_smoke.php`. If a plugin fails, set the six `OEMPRO_PHP_BIN_*` settings named in "The open, click, activity, email gateway event, saved content and PowerMTA accounting workers run on PHP 8.4" to `/usr/bin/php5.6` and recreate `oempro_supervisor` until the plugin passes.
 
 ---
 

@@ -2160,6 +2160,12 @@ OEMPRO_PHP_BIN_EXPORTS=/usr/bin/php8.4                  # PHP binary of the expo
 OEMPRO_PHP_BIN_VERIFICATION=/usr/bin/php8.4             # PHP binary of the email verification worker
 OEMPRO_PHP_BIN_SENDER_DOMAIN_VERIFIER=/usr/bin/php8.4   # PHP binary of the sender domain verifier
 OEMPRO_PHP_BIN_WEBHOOKS_WORKER=/usr/bin/php8.4          # PHP binary of the webhooks worker
+OEMPRO_PHP_BIN_OPENS=/usr/bin/php8.4                    # PHP binary of the email open worker
+OEMPRO_PHP_BIN_CLICKS=/usr/bin/php8.4                   # PHP binary of the link click worker
+OEMPRO_PHP_BIN_SUBSCRIBER_ACTIVITY=/usr/bin/php8.4      # PHP binary of the subscriber activity worker
+OEMPRO_PHP_BIN_EMAILGATEWAY_EVENTS=/usr/bin/php8.4      # PHP binary of the email gateway events worker
+OEMPRO_PHP_BIN_EMAILGATEWAY_CONTENT=/usr/bin/php8.4     # PHP binary of the email gateway saved content worker
+OEMPRO_PHP_BIN_FLUENTD_PROCESSOR=/usr/bin/php8.4        # PHP binary of the PowerMTA accounting (fluentd) worker
 ```
 
 **Worker PHP binaries (`OEMPRO_PHP_BIN_*`).** Workers that moved to PHP 8.4 read their PHP binary from these settings. Allowed values are `/usr/bin/php8.4` (the default) and `/usr/bin/php5.6`. Set one to `/usr/bin/php5.6` to keep that worker on PHP 5.6, for example while an enabled plugin fails the PHP 8.4 check, then recreate the container with `docker compose up -d --force-recreate oempro_supervisor`. An upgrade keeps your values and adds any missing setting with the default. A missing, empty or unrecognised value runs `/usr/bin/php8.4`, and the container log prints a warning for an unrecognised one.
