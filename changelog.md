@@ -28,11 +28,11 @@ Release in progress. Changelog will be updated upon release.
 
 ### Security Patches
 
-- (To be documented)
+- **PHP security releases** - The `octeth/oempro` image (`v6.0.12`) and the `oempro_ui` image carry the PHP security releases of 2026-12-17: PHP 5.6.40-114, 8.1.34-20 and 8.4.29-1 from packages.sury.org, and `php:8.4.29-apache` for the new interface. They fix the Apache module use-after-free CVE-2026-151113 and memory corruption CVE-2026-150630, which affect every installation because Apache serves Octeth with the PHP module, and the MySQL escaping bypass with the gb18030 character set CVE-2026-151070, among others (#4855)
 
 ### Upgrade Notes
 
-- (To be documented)
+- **New image** - The upgrade moves every Octeth container to the `octeth/oempro:v6.0.12` image and recreates it. This signs out every administrator of the admin area (their sessions are files inside the container), and restarts the background workers and cron. The new interface keeps its sessions in Redis and is not affected. If your `docker-compose.override.yml` pins an `octeth/oempro` image tag, change it to `v6.0.12` by hand, and redeploy dedicated MTA hosts with `cli/sendengine-deploy-to-server.sh`. `oempro_ui` is rebuilt on your server from `php:8.4.29-apache`, which the upgrade pulls automatically (#4855)
 
 ### Deprecations
 
